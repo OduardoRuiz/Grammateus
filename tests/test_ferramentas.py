@@ -7,13 +7,15 @@ from datetime import date
 import pytest
 from pydantic import BaseModel, ConfigDict
 
-from grammateus.modulos.financeiro.ferramentas import registrar_ferramentas
+from grammateus.modulos.financeiro.ferramentas import FERRAMENTAS, registrar_ferramentas
+from grammateus.modulos.financeiro.servicos.categorias import CATEGORIAS, NomeNaoEncontrado, carregar_manuais
 from grammateus.modulos.financeiro.modelos import Conta, Transacao
 from grammateus.nucleo.config import Configuracao
 from grammateus.nucleo.contexto import Contexto
 from grammateus.nucleo.banco import criar_fabrica_sessao, criar_motor, criar_tabelas
 from grammateus.nucleo.ferramentas import (
     ArgumentosInvalidos,
+    ConfirmacaoNecessaria,
     Ferramenta,
     FerramentaDesconhecida,
     FerramentaDuplicada,
@@ -46,6 +48,34 @@ def registro() -> RegistroFerramentas:
 def test_executa_com_dicionario_e_com_json(registro):
     assert registro.executar("eco", {"texto": "oi"}, "ctx") == {"contexto": "ctx", "texto": "oi"}
     assert registro.executar("eco", '{"texto": "oi"}', "ctx")["texto"] == "oi"
+
+
+def test_ferramenta_que_grava_exige_confirmacao():
+    chamadas = []
+
+    def grava(contexto, args):
+        chamadas.append(args.texto)
+        return {"ok": True}
+
+    r = RegistroFerramentas()
+    r.registrar(Ferramenta(nome="grava", descricao="d", argumentos=ArgsEco, funcao=grava, grava=True))
+    with pytest.raises(ConfirmacaoNecessaria):
+        r.executar("grava", {"texto": "a"}, None)
+    assert chamadas == []
+    assert r.executar("grava", {"texto": "a"}, None, confirmado=True) == {"ok": True}
+    assert chamadas == ["a"]
+
+
+def test_confirmacao_nao_repete_os_valores_na_mensagem():
+    r = RegistroFerramentas()
+    r.registrar(Ferramenta(nome="grava", descricao="d", argumentos=ArgsEco, funcao=_eco, grava=True))
+    with pytest.raises(ConfirmacaoNecessaria) as erro:
+        r.executar("grava", {"texto": "SEGREDO-789"}, None)
+    assert "SEGREDO-789" not in str(erro.value)
+
+
+def test_ferramenta_comum_nao_pede_confirmacao(registro):
+    assert registro.executar("eco", {"texto": "oi"}, None, confirmado=False)["texto"] == "oi"
 
 
 def test_nome_repetido_e_recusado(registro):
@@ -131,7 +161,104 @@ def test_registra_as_ferramentas_financeiras(financeiro):
     assert nomes == [
         "total_do_mes", "maiores_gastos", "gastos_com", "com_quem_mais_gastei",
         "quanto_posso_gastar", "gastos_fixos",
+        "gastos_por_categoria", "comparar_com_meses_anteriores", "reclassificar_categoria",
     ]  # fmt: skip
+
+
+def test_so_a_reclassificacao_grava(financeiro):
+    assert [f.nome for f in FERRAMENTAS if f.grava] == ["reclassificar_categoria"]
+
+
+def test_gastos_por_categoria_ferramenta(financeiro, contexto):
+    r = financeiro.executar(
+        "gastos_por_categoria", {"inicio": "2026-12-01", "fim": "2026-12-31"}, contexto
+    )
+    assert [(c["categoria"], c["total"]["centavos"]) for c in r["categorias"]] == [
+        ("mercado e alimentação", 80000), ("transferências", 12345),
+    ]  # fmt: skip
+    assert r["categorias"][0]["total"]["texto"] == "R$ 800,00"
+    assert [c["quantidade"] for c in r["categorias"]] == [1, 1]
+    assert "automáticas" in r["aviso"] and "fatura" in r["aviso"].lower()
+
+
+def test_comparar_sem_historico(financeiro, contexto):
+    r = financeiro.executar("comparar_com_meses_anteriores", {"mes": "2026-12"}, contexto)
+    assert r["mes"] == {"inicio": "2026-12-01", "fim": "2026-12-31"}
+    assert r["atual"]["periodo"] == {"inicio": "2026-12-01", "fim": "2026-12-15"}
+    assert r["atual"]["saiu_total"]["centavos"] == 142345
+    assert r["atual"]["gastos"]["centavos"] == 92345
+    assert r["atual"]["fatura_paga_do_cartao"]["centavos"] == 50000
+    assert r["meses_anteriores_comparados"] == []
+    assert r["media_saiu_total_dos_anteriores"] is None and r["variacao_percentual_do_total"] is None
+    mercado = r["categorias"][0]
+    assert (mercado["categoria"], mercado["media_dos_anteriores"]["centavos"]) == ("mercado e alimentação", 0)
+    assert mercado["variacao_percentual"] is None and mercado["acima_do_normal"] is False
+
+
+def test_comparar_com_historico(financeiro, sessao, contexto):
+    sessao.add(Transacao(conta_id=1, data=date(2026, 11, 5), valor_centavos=-20000, descricao="x",
+                         operacao="PIX QRS", contraparte="MERCADO BOM", ocorrencia=900))  # fmt: skip
+    sessao.flush()
+    r = financeiro.executar("comparar_com_meses_anteriores", {"mes": "2026-12"}, contexto)
+    assert len(r["meses_anteriores_comparados"]) == 1
+    assert r["media_saiu_total_dos_anteriores"] == {"centavos": 20000, "texto": "R$ 200,00"}
+    assert r["variacao_percentual_do_total"] == 612  # (142345 - 20000) / 20000
+    mercado = r["categorias"][0]
+    assert mercado["media_dos_anteriores"]["texto"] == "R$ 200,00"
+    assert (mercado["variacao_percentual"], mercado["acima_do_normal"]) == (300, True)
+    assert "150%" in r["aviso"]
+
+
+def test_comparar_recusa_mes_mal_escrito(financeiro, contexto):
+    with pytest.raises(ArgumentosInvalidos):
+        financeiro.executar("comparar_com_meses_anteriores", {"mes": "dezembro"}, contexto)
+
+
+def test_reclassificar_so_roda_depois_da_confirmacao(financeiro, sessao, contexto):
+    pedido = {"nome": "flavio", "categoria": "transporte"}
+    with pytest.raises(ConfirmacaoNecessaria) as erro:
+        financeiro.executar("reclassificar_categoria", pedido, contexto)
+    assert erro.value.nome == "reclassificar_categoria"
+    assert (erro.value.argumentos.nome, erro.value.argumentos.categoria) == ("flavio", "transporte")
+    assert carregar_manuais(sessao) == {}  # nada foi gravado
+    r = financeiro.executar("reclassificar_categoria", pedido, contexto, confirmado=True)
+    assert r == {"nomes_alterados": ["FLAVIO"], "categoria": "transporte"}
+    assert carregar_manuais(sessao) == {"FLAVIO": "transporte"}
+
+
+def test_reclassificar_categoria_inventada_e_recusada_mesmo_confirmada(financeiro, sessao, contexto):
+    for confirmado in (False, True):
+        with pytest.raises(ArgumentosInvalidos):
+            financeiro.executar(
+                "reclassificar_categoria", {"nome": "flavio", "categoria": "inventada"}, contexto, confirmado
+            )
+    assert carregar_manuais(sessao) == {}
+
+
+def test_ia_nao_pode_se_autoconfirmar(financeiro, contexto):
+    with pytest.raises(ArgumentosInvalidos):
+        financeiro.executar(
+            "reclassificar_categoria",
+            {"nome": "flavio", "categoria": "saúde", "confirmado": True},
+            contexto,
+        )
+
+
+def test_esquema_da_reclassificacao_lista_as_categorias(financeiro):
+    item = next(d for d in financeiro.descricoes() if d["function"]["name"] == "reclassificar_categoria")
+    assert item["function"]["parameters"]["properties"]["categoria"]["enum"] == list(CATEGORIAS)
+    assert "GRAVA" in item["function"]["description"]
+
+
+def test_leitura_nao_precisa_de_confirmacao(financeiro, contexto):
+    financeiro.executar("gastos_fixos", {}, contexto, confirmado=False)
+
+
+def test_nome_vazio_ou_inexistente_na_reclassificacao(financeiro, contexto):
+    with pytest.raises(ArgumentosInvalidos):
+        financeiro.executar("reclassificar_categoria", {"nome": "", "categoria": "saúde"}, contexto, True)
+    with pytest.raises(NomeNaoEncontrado):
+        financeiro.executar("reclassificar_categoria", {"nome": "ninguem", "categoria": "saúde"}, contexto, True)
 
 
 def test_registrar_duas_vezes_falha(financeiro):

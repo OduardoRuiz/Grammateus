@@ -38,8 +38,11 @@ inevitável. Decisões já tomadas:
    (usar só modelos normais) e feedback enviado. Retenção padrão: sem prazo oficial
    confirmado. ZDR (Zero Data Retention): só por pedido ao suporte, pode ser negado;
    cobre chat completions e embeddings. Região e acesso humano: não confirmados.
-   Plano da conta: {{PLANO_MISTRAL}}. Conferir em Admin > Privacy se o toggle
-   "Anonymous improvement data" está desligado ANTES de mandar qualquer dado.
+   Plano da conta: {{PLANO_MISTRAL}}. Em Admin > Privacy, conferido em 13/12/2026
+   pelo dono: os dois estão DESLIGADOS: "Allow the use of your API calls to train
+   Mistral's AI models" e "Enable Labs models". Isso vale só para interações novas;
+   se algum dia mudarem, reconferir ANTES de mandar dado. Retenção continua sem
+   prazo confirmado e ZDR não foi pedido.
 2. **Anonimização dos MEUS dados antes de qualquer coisa chegar ao banco ou à IA:**
    - Os valores reais (CPF, nome, endereço, telefone etc.) ficam só no .env.
    - Um script troca cada valor por um marcador: [CPF EDUARDO], [ENDEREÇO CASA] etc.

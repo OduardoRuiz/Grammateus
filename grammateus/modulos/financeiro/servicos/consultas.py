@@ -38,6 +38,18 @@ class ConsultaVazia(Exception):
     """O nome procurado não tem nenhuma letra ou número."""
 
 
+def meses_anteriores(referencia: date, quantidade: int) -> list[Periodo]:
+    """Os 'quantidade' meses completos antes do mês de 'referencia', do mais recente ao mais antigo."""
+    ano, mes = referencia.year, referencia.month
+    periodos = []
+    for _ in range(quantidade):
+        mes -= 1
+        if mes == 0:
+            ano, mes = ano - 1, 12
+        periodos.append(periodo_do_mes(ano, mes))
+    return periodos
+
+
 def periodo_do_mes(ano: int, mes: int) -> Periodo:
     """Do dia 1 ao último dia do mês."""
     try:
@@ -47,12 +59,12 @@ def periodo_do_mes(ano: int, mes: int) -> Periodo:
         raise PeriodoInvalido("Mês ou ano inválido.") from None
 
 
-def _no_periodo(periodo: Periodo) -> tuple[ColumnElement[bool], ...]:
+def no_periodo(periodo: Periodo) -> tuple[ColumnElement[bool], ...]:
     """Condições SQL: data dentro do período, com início e fim incluídos."""
     return (Transacao.data >= periodo.inicio, Transacao.data <= periodo.fim)
 
 
-def _gasto_comum() -> tuple[ColumnElement[bool], ...]:
+def gasto_comum() -> tuple[ColumnElement[bool], ...]:
     """Saída de dinheiro que não é pagamento de fatura."""
     return (Transacao.valor_centavos < 0, Transacao.operacao != OPERACAO_FATURA)
 
@@ -65,14 +77,14 @@ def _conferir_limite(limite: int) -> None:
 def _soma(sessao: Session, periodo: Periodo, *condicoes: ColumnElement[bool]) -> int:
     """Soma dos valores (com sinal) das transações do período que cumprem as condições."""
     consulta = select(func.coalesce(func.sum(Transacao.valor_centavos), 0)).where(
-        *_no_periodo(periodo), *condicoes
+        *no_periodo(periodo), *condicoes
     )
     return int(sessao.scalar(consulta))
 
 
 def resumo_do_periodo(sessao: Session, periodo: Periodo) -> ResumoPeriodo:
     """Gastos, fatura paga e entradas do período."""
-    gastos = -_soma(sessao, periodo, *_gasto_comum())
+    gastos = -_soma(sessao, periodo, *gasto_comum())
     fatura = -_soma(
         sessao, periodo, Transacao.valor_centavos < 0, Transacao.operacao == OPERACAO_FATURA
     )
@@ -91,7 +103,7 @@ def maiores_gastos(sessao: Session, periodo: Periodo, limite: int = 5) -> list[G
     _conferir_limite(limite)
     consulta = (
         select(Transacao)
-        .where(*_no_periodo(periodo), *_gasto_comum())
+        .where(*no_periodo(periodo), *gasto_comum())
         .order_by(Transacao.valor_centavos, Transacao.data, Transacao.id)
         .limit(limite)
     )
@@ -112,7 +124,7 @@ def _gastos_por_nome(sessao: Session, periodo: Periodo) -> list[NomeTotal]:
     total = func.sum(-Transacao.valor_centavos)
     consulta = (
         select(Transacao.contraparte, total, func.count())
-        .where(*_no_periodo(periodo), *_gasto_comum(), Transacao.contraparte.is_not(None))
+        .where(*no_periodo(periodo), *gasto_comum(), Transacao.contraparte.is_not(None))
         .group_by(Transacao.contraparte)
     )
     return [
@@ -132,7 +144,7 @@ def maiores_contrapartes(sessao: Session, periodo: Periodo, limite: int = 5) -> 
     return _ordenar(_gastos_por_nome(sessao, periodo))[:limite]
 
 
-def _palavras(texto: str) -> set[str]:
+def palavras_normalizadas(texto: str) -> set[str]:
     """Palavras em minúsculas e sem acento: 'Açaí do Zé' -> {'acai', 'do', 'ze'}."""
     sem_acento = "".join(c for c in unicodedata.normalize("NFKD", texto) if not unicodedata.combining(c))
     return set(re.findall(r"[a-z0-9]+", sem_acento.casefold()))
@@ -144,10 +156,10 @@ def gastos_com(sessao: Session, quem: str, periodo: Periodo) -> GastosCom:
     'flavio' acha 'FLAVIO'; 'mercado' acha 'MERCADO BOM'; 'ana' NÃO acha 'ANALU'.
     A resposta lista os nomes que casaram, para o caso de mais de um.
     """
-    procuradas = _palavras(quem)
+    procuradas = palavras_normalizadas(quem)
     if not procuradas:
         raise ConsultaVazia("Informe o nome a procurar.")
-    achados = _ordenar([n for n in _gastos_por_nome(sessao, periodo) if procuradas <= _palavras(n.nome)])
+    achados = _ordenar([n for n in _gastos_por_nome(sessao, periodo) if procuradas <= palavras_normalizadas(n.nome)])
     return GastosCom(
         total_centavos=sum(n.total_centavos for n in achados),
         quantidade=sum(n.quantidade for n in achados),

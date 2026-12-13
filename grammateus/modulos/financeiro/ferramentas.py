@@ -4,12 +4,12 @@ A IA fala por datas e nomes (nunca ids). O código consulta e calcula; cada valo
 resposta vem em centavos e já escrito em reais, para a IA só repetir, nunca somar.
 """
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from grammateus.modulos.financeiro.esquemas import GastoFixo, NomeTotal, Periodo
-from grammateus.modulos.financeiro.servicos import consultas, orcamento, recorrentes
+from grammateus.modulos.financeiro.esquemas import ComparacaoMes, GastoFixo, MesComparado, NomeTotal, Periodo
+from grammateus.modulos.financeiro.servicos import categorias, comparativos, consultas, orcamento, recorrentes
 from grammateus.modulos.financeiro.servicos.formato import formatar_reais
 from grammateus.nucleo.contexto import Contexto
 from grammateus.nucleo.ferramentas import Ferramenta, RegistroFerramentas
@@ -27,6 +27,23 @@ class ArgsTotalDoMes(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     mes: str = Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$", description="Mês no formato AAAA-MM")
+
+
+class ArgsCompararMes(ArgsTotalDoMes):
+    """Argumentos de comparar_com_meses_anteriores."""
+
+
+class ArgsGastosPorCategoria(Periodo):
+    """Argumentos de gastos_por_categoria: só o período."""
+
+
+class ArgsReclassificar(BaseModel):
+    """Argumentos de reclassificar_categoria: nome e uma categoria da lista fechada."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    nome: str = Field(min_length=1, max_length=120, description="Nome da pessoa ou loja, como no extrato")
+    categoria: Literal[*categorias.CATEGORIAS]  # type: ignore[valid-type]
 
 
 class ArgsMaioresGastos(Periodo):
@@ -47,6 +64,11 @@ class ArgsComQuemMaisGastei(Periodo):
     limite: int = Field(default=5, ge=1, le=LIMITE_NA_FERRAMENTA)
 
 
+def _ano_e_mes(args: "ArgsTotalDoMes") -> tuple[int, int]:
+    """'2026-12' -> (2026, 12)."""
+    return int(args.mes[:4]), int(args.mes[5:])
+
+
 def _dinheiro(centavos: int) -> dict[str, Any]:
     """Valor em centavos e em texto pronto ('R$ 1.234,56')."""
     return {"centavos": centavos, "texto": formatar_reais(centavos)}
@@ -62,7 +84,7 @@ def _nome_total(item: NomeTotal) -> dict[str, Any]:
 
 def _total_do_mes(contexto: Contexto, args: ArgsTotalDoMes) -> dict[str, Any]:
     """Gastos, fatura paga e entradas de um mês."""
-    periodo = consultas.periodo_do_mes(int(args.mes[:4]), int(args.mes[5:]))
+    periodo = consultas.periodo_do_mes(*_ano_e_mes(args))
     resumo = consultas.resumo_do_periodo(contexto.sessao, periodo)
     return {
         "periodo": _periodo(periodo),
@@ -110,6 +132,14 @@ def _com_quem_mais_gastei(contexto: Contexto, args: ArgsComQuemMaisGastei) -> di
     return {"periodo": _periodo(args), "nomes": [_nome_total(n) for n in nomes]}
 
 
+AVISO_COMPARACAO = (
+    "Compara com a média dos até 3 meses anteriores que têm lançamentos; no mês em andamento, "
+    "só até o mesmo dia. 'Acima do normal' = pelo menos 150% da média e R$ 50 a mais."
+)
+AVISO_CATEGORIAS = (
+    "As categorias são automáticas, por palavra-chave, e podem errar. "
+    "O dono pode reclassificar um nome."
+)
 AVISO_MENTOR = (
     "Estimativa de apoio ao controle de gastos, não é aconselhamento financeiro nem "
     "recomendação de investimento. Os gastos fixos são detectados automaticamente "
@@ -159,6 +189,62 @@ def _gastos_fixos(contexto: Contexto, args: ArgsSemParametros) -> dict[str, Any]
     return {"hoje": contexto.hoje.isoformat(), "fixos": [_fixo(f) for f in fixos], "aviso": AVISO_MENTOR}
 
 
+def _gastos_por_categoria(contexto: Contexto, args: ArgsGastosPorCategoria) -> dict[str, Any]:
+    """Quanto se gastou em cada categoria num período."""
+    itens = categorias.gastos_por_categoria(contexto.sessao, args)
+    return {
+        "periodo": _periodo(args),
+        "categorias": [
+            {"categoria": i.categoria, "total": _dinheiro(i.total_centavos), "quantidade": i.quantidade}
+            for i in itens
+        ],
+        "aviso": AVISO_CATEGORIAS + " " + AVISO_FATURA,
+    }
+
+
+def _reclassificar_categoria(contexto: Contexto, args: ArgsReclassificar) -> dict[str, Any]:
+    """Guarda a categoria escolhida para um nome. GRAVA: só roda com confirmação."""
+    alterados = categorias.reclassificar(contexto.sessao, args.nome, args.categoria)
+    return {"nomes_alterados": alterados, "categoria": args.categoria}
+
+
+def _mes_comparado(mes: MesComparado) -> dict[str, Any]:
+    return {
+        "periodo": _periodo(mes.janela),
+        "gastos": _dinheiro(mes.gastos_centavos),
+        "fatura_paga_do_cartao": _dinheiro(mes.fatura_centavos),
+        "saiu_total": _dinheiro(mes.saiu_total_centavos),
+    }
+
+
+def _comparacao(c: ComparacaoMes) -> dict[str, Any]:
+    media = c.media_saiu_total_centavos
+    return {
+        "mes": _periodo(c.mes),
+        "atual": _mes_comparado(c.atual),
+        "meses_anteriores_comparados": [_mes_comparado(m) for m in c.anteriores],
+        "media_saiu_total_dos_anteriores": None if media is None else _dinheiro(media),
+        "variacao_percentual_do_total": c.variacao_percentual,
+        "categorias": [
+            {
+                "categoria": i.categoria,
+                "atual": _dinheiro(i.atual_centavos),
+                "media_dos_anteriores": _dinheiro(i.media_anterior_centavos),
+                "variacao_percentual": i.variacao_percentual,
+                "acima_do_normal": i.acima_do_normal,
+            }
+            for i in c.categorias
+        ],
+        "aviso": AVISO_CATEGORIAS + " " + AVISO_FATURA + " " + AVISO_COMPARACAO,
+    }
+
+
+def _comparar_com_meses_anteriores(contexto: Contexto, args: ArgsCompararMes) -> dict[str, Any]:
+    """Compara o mês com a média dos meses anteriores que têm dados."""
+    ano, mes = _ano_e_mes(args)
+    return _comparacao(comparativos.comparar_mes(contexto.sessao, ano, mes, contexto.hoje))
+
+
 FERRAMENTAS = (
     Ferramenta(
         nome="total_do_mes",
@@ -204,6 +290,31 @@ FERRAMENTAS = (
         descricao="Lista os gastos fixos mensais detectados e quais ainda faltam pagar neste mês.",
         argumentos=ArgsSemParametros,
         funcao=_gastos_fixos,
+    ),
+    Ferramenta(
+        nome="gastos_por_categoria",
+        descricao="Quanto foi gasto em cada categoria (mercado, contas da casa...) num período.",
+        argumentos=ArgsGastosPorCategoria,
+        funcao=_gastos_por_categoria,
+    ),
+    Ferramenta(
+        nome="comparar_com_meses_anteriores",
+        descricao=(
+            "Compara um mês com a média dos meses anteriores, no total e por categoria, e aponta "
+            "o que está acima do normal. Use para 'gastei mais que o normal?'."
+        ),
+        argumentos=ArgsCompararMes,
+        funcao=_comparar_com_meses_anteriores,
+    ),
+    Ferramenta(
+        nome="reclassificar_categoria",
+        descricao=(
+            "Troca a categoria de uma pessoa ou loja (todos os lançamentos desse nome). "
+            "GRAVA dados: o sistema pede confirmação ao dono antes de executar."
+        ),
+        argumentos=ArgsReclassificar,
+        funcao=_reclassificar_categoria,
+        grava=True,
     ),
 )
 

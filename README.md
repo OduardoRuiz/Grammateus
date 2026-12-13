@@ -48,8 +48,8 @@ são anonimizados, por escolha minha, e vão para a API da IA.
 | Extrato do cartão (xlsx) | planejado |
 | Consultas de gastos e ferramentas para a IA | pronto |
 | Mentor: limite do mês, gastos fixos, "quanto ainda posso gastar" e projeção | pronto |
-| Mentor: comparação com meses anteriores e gastos acima do normal | planejado |
-| Categorias de despesa (regras e troca manual) | planejado |
+| Mentor: comparação com meses anteriores e gastos acima do normal | pronto |
+| Categorias de despesa (regras e troca manual, com confirmação) | pronto (botão no painel: etapa 6) |
 | Agente (tool calling) e chat no painel | planejado |
 | Backup diário criptografado | planejado |
 | Contratos (ficha estruturada e busca por cláusula) | planejado |

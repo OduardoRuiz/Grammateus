@@ -15,24 +15,12 @@ from sqlalchemy.orm import Session
 
 from grammateus.modulos.financeiro.esquemas import GastoFixo, Periodo
 from grammateus.modulos.financeiro.modelos import Transacao
-from grammateus.modulos.financeiro.servicos.consultas import OPERACAO_FATURA, periodo_do_mes
+from grammateus.modulos.financeiro.servicos.consultas import OPERACAO_FATURA, meses_anteriores
 
 MESES_ANALISADOS = 3
 TOLERANCIA_PERCENTUAL = 20
 
 _NOME = func.coalesce(Transacao.contraparte, Transacao.operacao)
-
-
-def _meses_anteriores(hoje: date) -> list[Periodo]:
-    """Os MESES_ANALISADOS meses completos antes do mês de 'hoje'."""
-    ano, mes = hoje.year, hoje.month
-    periodos = []
-    for _ in range(MESES_ANALISADOS):
-        mes -= 1
-        if mes == 0:
-            ano, mes = ano - 1, 12
-        periodos.append(periodo_do_mes(ano, mes))
-    return periodos
 
 
 def _parecidos(totais: list[int]) -> bool:
@@ -77,7 +65,7 @@ def _pago_no_mes(sessao: Session, hoje: date, nomes: list[str]) -> dict[str, int
 
 def detectar_fixos(sessao: Session, hoje: date) -> list[GastoFixo]:
     """Gastos fixos do mês de 'hoje', em ordem do dia típico, dizendo quais faltam pagar."""
-    meses = _meses_anteriores(hoje)
+    meses = meses_anteriores(hoje, MESES_ANALISADOS)
     chaves = [(m.inicio.year, m.inicio.month) for m in meses]
     achados: dict[str, tuple[int, int]] = {}  # nome -> (valor esperado, dia típico)
     for nome, por_mes in _historico(sessao, meses).items():
