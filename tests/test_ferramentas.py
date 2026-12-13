@@ -159,7 +159,7 @@ def financeiro() -> RegistroFerramentas:
 def test_registra_as_ferramentas_financeiras(financeiro):
     nomes = [d["function"]["name"] for d in financeiro.descricoes()]
     assert nomes == [
-        "total_do_mes", "maiores_gastos", "gastos_com", "com_quem_mais_gastei",
+        "total_do_mes", "maiores_gastos", "gastos_por_dia", "gastos_com", "com_quem_mais_gastei",
         "quanto_posso_gastar", "gastos_fixos",
         "gastos_por_categoria", "comparar_com_meses_anteriores", "reclassificar_categoria",
     ]  # fmt: skip
@@ -167,6 +167,70 @@ def test_registra_as_ferramentas_financeiras(financeiro):
 
 def test_so_a_reclassificacao_grava(financeiro):
     assert [f.nome for f in FERRAMENTAS if f.grava] == ["reclassificar_categoria"]
+
+
+def test_total_do_mes_sem_detalhe_do_cartao_conta_a_fatura(financeiro, contexto):
+    r = financeiro.executar("total_do_mes", {"mes": "2026-12"}, contexto)
+    assert r["fatura_paga_do_cartao"]["centavos"] == 50000
+    assert r["fatura_paga_ja_detalhada"]["centavos"] == 0
+    assert r["saiu_total"]["centavos"] == 142345
+
+
+def test_total_do_mes_com_detalhe_do_cartao_tira_a_fatura_do_total(financeiro, contexto, sessao):
+    sessao.add(Conta(rotulo="cartao_itau", tipo="cartao"))
+    sessao.flush()
+    sessao.add(Transacao(conta_id=2, data=date(2026, 12, 3), valor_centavos=-7000, descricao="x",
+                         operacao="COMPRA CARTAO", contraparte="LOJA X", ocorrencia=1))  # fmt: skip
+    sessao.flush()
+    r = financeiro.executar("total_do_mes", {"mes": "2026-12"}, contexto)
+    assert r["fatura_paga_do_cartao"]["centavos"] == 0
+    assert r["fatura_paga_ja_detalhada"]["centavos"] == 50000
+    assert r["saiu_total"]["centavos"] == 99345  # 123,45 + 800,00 + 70,00 (a fatura saiu)
+    assert "ja_detalhada" in r["aviso"]
+
+
+DEZEMBRO = {"inicio": "2026-12-01", "fim": "2026-12-31"}
+
+
+def _dias(resultado) -> list[tuple[str, int]]:
+    return [(d["data"], d["total"]["centavos"]) for d in resultado["dias"]]
+
+
+def test_gastos_por_dia_soma_o_dia_e_conta_a_fatura_que_vale(financeiro, contexto, sessao):
+    sessao.add(Transacao(conta_id=1, data=date(2026, 12, 9), valor_centavos=-1000, descricao="x",
+                         operacao="PIX QRS", contraparte="OUTRO", ocorrencia=9))  # fmt: skip
+    sessao.flush()
+    r = financeiro.executar("gastos_por_dia", DEZEMBRO, contexto)
+    assert _dias(r) == [("2026-12-05", 12345), ("2026-12-09", 81000), ("2026-12-10", 50000)]
+    assert r["dias"][1]["total"]["texto"] == "R$ 810,00"  # entrada do dia 11 não aparece
+    assert r["periodo"] == DEZEMBRO and "aviso" in r
+
+
+def test_gastos_por_dia_fecha_com_o_total_do_mes(financeiro, contexto):
+    dias = financeiro.executar("gastos_por_dia", DEZEMBRO, contexto)
+    total = financeiro.executar("total_do_mes", {"mes": "2026-12"}, contexto)
+    assert sum(c for _, c in _dias(dias)) == total["saiu_total"]["centavos"]
+
+
+def test_gastos_por_dia_esconde_a_fatura_quando_o_cartao_detalha(financeiro, contexto, sessao):
+    sessao.add(Conta(rotulo="cartao_itau", tipo="cartao"))
+    sessao.flush()
+    sessao.add(Transacao(conta_id=2, data=date(2026, 12, 3), valor_centavos=-7000, descricao="x",
+                         operacao="COMPRA CARTAO", contraparte="LOJA X", ocorrencia=1))  # fmt: skip
+    sessao.flush()
+    r = financeiro.executar("gastos_por_dia", DEZEMBRO, contexto)
+    assert _dias(r) == [("2026-12-03", 7000), ("2026-12-05", 12345), ("2026-12-09", 80000)]
+
+
+def test_gastos_por_dia_respeita_o_periodo_e_vazio_nao_da_erro(financeiro, contexto):
+    r = financeiro.executar("gastos_por_dia", {"inicio": "2026-12-06", "fim": "2026-12-09"}, contexto)
+    assert _dias(r) == [("2026-12-09", 80000)]  # o limite final entra
+    assert financeiro.executar("gastos_por_dia", {"inicio": "2025-01-01", "fim": "2025-01-31"}, contexto)["dias"] == []
+
+
+def test_gastos_por_dia_recusa_periodo_invalido(financeiro, contexto):
+    with pytest.raises(ArgumentosInvalidos):
+        financeiro.executar("gastos_por_dia", {"inicio": "2026-12-31", "fim": "2026-12-01"}, contexto)
 
 
 def test_gastos_por_categoria_ferramenta(financeiro, contexto):

@@ -33,6 +33,9 @@ class Configuracao(BaseSettings):
     mistral_url_base: str = "https://api.mistral.ai/v1"
     # Limite de gastos do mês, em reais (ex.: 4500 ou 4500,50). Vazio = não definido.
     limite_mensal: Decimal | None = None
+    # Nomes pelos quais o painel aceita ser chamado, além de localhost (ex.: o nome do
+    # Tailscale), separados por vírgula. Protege contra páginas de terceiros no navegador.
+    painel_hosts: str = ""
 
     @field_validator("limite_mensal", mode="before")
     @classmethod
@@ -62,6 +65,11 @@ class Configuracao(BaseSettings):
         if valor.resolve().is_relative_to(RAIZ_PROJETO):
             raise ConfiguracaoInvalida("PASTA_DADOS deve ficar fora do projeto.")
         return valor
+
+    @property
+    def hosts_do_painel(self) -> list[str]:
+        """Os nomes extras do painel, sem espaços e sem vazios."""
+        return [h.strip() for h in self.painel_hosts.split(",") if h.strip()]
 
     @property
     def limite_mensal_centavos(self) -> int | None:

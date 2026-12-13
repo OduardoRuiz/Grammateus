@@ -139,6 +139,13 @@ conferir se existe wheel para armv7 antes de propor. Python 3.12 na caixa, via
 - Ferramentas em código, por exemplo gastos_por_categoria(periodo),
   maiores_gastos(periodo), gastos_com(destinatario, periodo), total_do_mes(mes).
   A conta é feita em SQL/Python, nunca pelo modelo.
+- Fatura do cartão (xlsx do Itaú): importada como uma conta do tipo "cartao". Cada compra
+  vira um lançamento pela data da COMPRA; "Pagamento Com Saldo" é ignorado; estorno é
+  devolução. O importador recusa o arquivo se a soma não bater com o Subtotal. O final do
+  cartão (físico e virtuais) fica no .env (`ANON__CARTAO_...=final1|final2`).
+  Regra por MÊS: nos meses em que há compras do cartão importadas, a linha "FATURA PAGA" do
+  extrato fica fora do total (as compras já contam) e deixa de ser gasto fixo; nos outros
+  meses ela continua contando. Por isso o ideal é importar todos os meses.
 - Categorização das despesas: regras por palavra-chave primeiro, só com o que o
   extrato permite. Nem sempre acerta, então EU posso reclassificar: por um botão
   no painel e pela IA (a IA pode pedir a troca, mas é uma ação que GRAVA: só

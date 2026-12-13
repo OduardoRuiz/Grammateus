@@ -2,7 +2,9 @@
 
 Regra automática, sem decisão manual: um gasto é fixo quando o MESMO nome aparece nos
 3 meses completos antes de 'hoje' e o total mensal é parecido (até 20% da mediana).
-A fatura do cartão é exceção: o valor varia, então basta aparecer nos 3 meses.
+A fatura do cartão é exceção: o valor varia, então basta aparecer nos 3 meses. Ela não
+conta (nem no histórico, nem no mês de hoje) nos meses em que as compras do cartão foram
+importadas, porque nesses meses as compras já estão nos gastos.
 O nome é o da outra parte (ex.: COMGAS) ou, se não houver, o da operação (ex.: IOF).
 """
 
@@ -10,12 +12,17 @@ from collections import defaultdict
 from datetime import date
 from statistics import median_low
 
-from sqlalchemy import func, select
+from sqlalchemy import func, not_, select
 from sqlalchemy.orm import Session
 
 from grammateus.modulos.financeiro.esquemas import GastoFixo, Periodo
 from grammateus.modulos.financeiro.modelos import Transacao
-from grammateus.modulos.financeiro.servicos.consultas import OPERACAO_FATURA, meses_anteriores
+from grammateus.modulos.financeiro.servicos.consultas import (
+    OPERACAO_FATURA,
+    fatura_escondida,
+    mes_tem_cartao,
+    meses_anteriores,
+)
 
 MESES_ANALISADOS = 3
 TOLERANCIA_PERCENTUAL = 20
@@ -37,6 +44,7 @@ def _historico(sessao: Session, meses: list[Periodo]) -> dict[str, dict[tuple[in
             Transacao.data >= min(m.inicio for m in meses),
             Transacao.data <= max(m.fim for m in meses),
             Transacao.valor_centavos < 0,
+            not_(fatura_escondida()),
         )
         .group_by(_NOME, Transacao.data)
     )
@@ -68,8 +76,11 @@ def detectar_fixos(sessao: Session, hoje: date) -> list[GastoFixo]:
     meses = meses_anteriores(hoje, MESES_ANALISADOS)
     chaves = [(m.inicio.year, m.inicio.month) for m in meses]
     achados: dict[str, tuple[int, int]] = {}  # nome -> (valor esperado, dia típico)
+    fatura_ja_detalhada = mes_tem_cartao(sessao, hoje.year, hoje.month)  # as compras já contam
     for nome, por_mes in _historico(sessao, meses).items():
         if not all(chave in por_mes for chave in chaves):
+            continue
+        if nome == OPERACAO_FATURA and fatura_ja_detalhada:
             continue
         totais = [por_mes[chave][0] for chave in chaves]
         if nome == OPERACAO_FATURA or _parecidos(totais):
