@@ -23,6 +23,37 @@ def test_valores_padrao_e_caminhos():
     assert config.pasta_entrada == PASTA_FORA / "entrada"
 
 
+def test_limite_mensal_padrao_e_nao_definido():
+    config = _config(pasta_dados=PASTA_FORA)
+    assert config.limite_mensal is None and config.limite_mensal_centavos is None
+
+
+@pytest.mark.parametrize(
+    "texto, centavos",
+    [("4500", 450000), ("4500,50", 450050), ("4500.50", 450050), (" 0,01 ", 1), ("1234567.89", 123456789)],
+)
+def test_limite_mensal_em_reais_vira_centavos(texto, centavos):
+    config = _config(pasta_dados=PASTA_FORA, limite_mensal=texto)
+    assert config.limite_mensal_centavos == centavos
+
+
+@pytest.mark.parametrize("texto", ["", "   "])
+def test_limite_mensal_vazio_significa_nao_definido(texto):
+    assert _config(pasta_dados=PASTA_FORA, limite_mensal=texto).limite_mensal_centavos is None
+
+
+@pytest.mark.parametrize("texto", ["0", "0,00", "-5", "abc", "10,123", "NaN", "Infinity"])
+def test_limite_mensal_invalido_recusa(texto):
+    with pytest.raises(Exception):
+        _config(pasta_dados=PASTA_FORA, limite_mensal=texto)
+
+
+def test_limite_mensal_vem_do_ambiente(monkeypatch):
+    monkeypatch.setenv("PASTA_DADOS", str(PASTA_FORA))
+    monkeypatch.setenv("LIMITE_MENSAL", "4500,00")
+    assert Configuracao(_env_file=None).limite_mensal_centavos == 450000
+
+
 def test_le_variaveis_de_ambiente(monkeypatch):
     monkeypatch.setenv("PASTA_DADOS", str(PASTA_FORA))
     monkeypatch.setenv("MISTRAL_MODELO", "modelo-falso")

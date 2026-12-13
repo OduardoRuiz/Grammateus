@@ -1,6 +1,8 @@
 """Configuração do projeto: lê o .env e valida os valores."""
 
+from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -29,6 +31,27 @@ class Configuracao(BaseSettings):
     mistral_chave_api: SecretStr | None = None
     mistral_modelo: str = "mistral-small-latest"
     mistral_url_base: str = "https://api.mistral.ai/v1"
+    # Limite de gastos do mês, em reais (ex.: 4500 ou 4500,50). Vazio = não definido.
+    limite_mensal: Decimal | None = None
+
+    @field_validator("limite_mensal", mode="before")
+    @classmethod
+    def _limite_vazio_ou_com_virgula(cls, valor: Any) -> Any:
+        """Aceita vírgula decimal e trata texto vazio como 'não definido'."""
+        if isinstance(valor, str):
+            valor = valor.strip().replace(",", ".")
+            return valor or None
+        return valor
+
+    @field_validator("limite_mensal")
+    @classmethod
+    def _limite_valido(cls, valor: Decimal | None) -> Decimal | None:
+        """O limite deve ser positivo e ter no máximo 2 casas decimais (NaN e infinito o Pydantic já recusa)."""
+        if valor is None:
+            return None
+        if valor <= 0 or valor != valor.quantize(Decimal("0.01")):
+            raise ConfiguracaoInvalida("LIMITE_MENSAL deve ser um valor positivo com até 2 casas decimais.")
+        return valor
 
     @field_validator("pasta_dados")
     @classmethod
@@ -39,6 +62,13 @@ class Configuracao(BaseSettings):
         if valor.resolve().is_relative_to(RAIZ_PROJETO):
             raise ConfiguracaoInvalida("PASTA_DADOS deve ficar fora do projeto.")
         return valor
+
+    @property
+    def limite_mensal_centavos(self) -> int | None:
+        """O limite do mês em centavos inteiros, ou None se não foi definido."""
+        if self.limite_mensal is None:
+            return None
+        return int(self.limite_mensal * 100)
 
     @property
     def caminho_banco(self) -> Path:

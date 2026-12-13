@@ -136,7 +136,11 @@ conferir se existe wheel para armv7 antes de propor. Python 3.12 na caixa, via
 - Ferramentas em código, por exemplo gastos_por_categoria(periodo),
   maiores_gastos(periodo), gastos_com(destinatario, periodo), total_do_mes(mes).
   A conta é feita em SQL/Python, nunca pelo modelo.
-- Categorização das despesas: decidir comigo (regras por palavra-chave primeiro).
+- Categorização das despesas: regras por palavra-chave primeiro, só com o que o
+  extrato permite. Nem sempre acerta, então EU posso reclassificar: por um botão
+  no painel e pela IA (a IA pode pedir a troca, mas é uma ação que GRAVA: só
+  executa depois da minha confirmação explícita). A troca manual fica guardada e
+  vale mais que as regras.
 
 ### Contratos (texto): ficha estruturada + RAG só para o resto
 - Converter PDF para Markdown e anonimizar os meus dados.
@@ -154,10 +158,15 @@ conferir se existe wheel para armv7 antes de propor. Python 3.12 na caixa, via
 - Além de responder, o agente ajuda a planejar: "quanto ainda posso gastar
   esse mês?", projeção do mês, comparação com meses anteriores, gastos
   acima do normal.
-- O código calcula e a IA explica. Base: limite do mês (renda detectada nas
-  entradas do extrato ou limite que EU defino, total ou por categoria) menos
-  o já gasto, menos os gastos fixos ainda pendentes (recorrentes detectados,
-  lista revisada por mim), dividido pelos dias restantes. "Hoje" é parâmetro.
+- O código calcula e a IA explica. Base: limite do mês menos o já gasto, menos
+  os gastos fixos ainda pendentes, dividido pelos dias restantes. "Hoje" é
+  parâmetro e vem do sistema, nunca da IA.
+- Limite: valor que EU defino no .env (`LIMITE_MENSAL`, em reais). Um painel de
+  configuração fica para depois. Limite por categoria só depois das categorias.
+- Fixos recorrentes: detecção AUTOMÁTICA no código (sem eu decidir): mesmo nome
+  nos 3 meses completos anteriores com total parecido (até 20% da mediana); a
+  fatura do cartão conta como fixa se aparecer nos 3 meses. Depois, no painel,
+  posso revisar a lista.
 - Trabalha com totais e médias (menos dado detalhado vai para a API).
 - Sem recomendação de investimento: só análise de gastos e metas, sempre com
   a ressalva de que é apoio e não aconselhamento financeiro.
