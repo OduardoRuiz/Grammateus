@@ -119,3 +119,52 @@ class SituacaoMes(BaseModel):
     por_dia_centavos: int
     projecao_fim_do_mes_centavos: int
     projecao_acima_do_limite: bool
+
+
+# ---------- categorias e comparações ----------
+
+
+class CategoriaTotal(BaseModel):
+    """Total gasto numa categoria no período."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    categoria: str
+    total_centavos: int
+    quantidade: int
+
+
+class MesComparado(BaseModel):
+    """Totais de um mês (ou da parte dele usada na comparação)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    janela: Periodo
+    gastos_centavos: int
+    fatura_centavos: int
+    saiu_total_centavos: int
+
+
+class CategoriaVariacao(BaseModel):
+    """Uma categoria neste mês contra a média dos meses anteriores."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    categoria: str
+    atual_centavos: int
+    media_anterior_centavos: int
+    variacao_percentual: int | None
+    acima_do_normal: bool
+
+
+class ComparacaoMes(BaseModel):
+    """O mês contra a média dos meses anteriores que têm dados."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    mes: Periodo
+    atual: MesComparado
+    anteriores: list[MesComparado]
+    media_saiu_total_centavos: int | None
+    variacao_percentual: int | None
+    categorias: list[CategoriaVariacao]

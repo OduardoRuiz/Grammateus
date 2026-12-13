@@ -25,6 +25,19 @@ class ArgumentosInvalidos(Exception):
     """Os argumentos que a IA mandou não passaram na validação."""
 
 
+class ConfirmacaoNecessaria(Exception):
+    """A ferramenta GRAVA dados e só roda depois da confirmação explícita do dono.
+
+    O chat mostra a ação ao dono (use 'nome' e 'argumentos') e, se ele confirmar,
+    chama 'executar' de novo com confirmado=True.
+    """
+
+    def __init__(self, nome: str, argumentos: BaseModel) -> None:
+        super().__init__("Esta ação grava dados e precisa da confirmação explícita do usuário.")
+        self.nome = nome
+        self.argumentos = argumentos
+
+
 @dataclass(frozen=True)
 class Ferramenta:
     """Uma ferramenta: nome, descrição para a IA, formato dos argumentos e a função."""
@@ -33,6 +46,7 @@ class Ferramenta:
     descricao: str
     argumentos: type[BaseModel]
     funcao: Callable[[Any, Any], dict[str, Any]]  # (contexto, argumentos validados)
+    grava: bool = False  # True: altera dados, então exige confirmação antes de rodar
 
 
 class RegistroFerramentas:
@@ -61,8 +75,13 @@ class RegistroFerramentas:
             for f in self._ferramentas.values()
         ]
 
-    def executar(self, nome: str, argumentos: str | dict[str, Any], contexto: Any) -> dict[str, Any]:
-        """Valida os argumentos e roda a ferramenta. 'contexto' é a sessão do banco."""
+    def executar(
+        self, nome: str, argumentos: str | dict[str, Any], contexto: Any, confirmado: bool = False
+    ) -> dict[str, Any]:
+        """Valida os argumentos e roda a ferramenta. 'contexto' é o Contexto do chat.
+
+        Ferramentas que gravam só rodam com confirmado=True (decidido pelo dono, nunca pela IA).
+        """
         ferramenta = self._ferramentas.get(nome)
         if ferramenta is None:
             raise FerramentaDesconhecida("Essa ferramenta não existe.")
@@ -74,6 +93,8 @@ class RegistroFerramentas:
                 {f"{_campo(e['loc'])}: {e['msg']}" for e in erro.errors()}
             )  # 'msg' não traz o valor recebido
             raise ArgumentosInvalidos("Argumentos inválidos. " + "; ".join(problemas)) from None
+        if ferramenta.grava and not confirmado:
+            raise ConfirmacaoNecessaria(nome, validados)
         return ferramenta.funcao(contexto, validados)
 
 

@@ -50,3 +50,13 @@ class Transacao(Base):
     contraparte: Mapped[str | None] = mapped_column(String(120), default=None)
     fitid: Mapped[str | None] = mapped_column(String(40), default=None)
     ocorrencia: Mapped[int] = mapped_column(Integer, default=1)
+
+
+class Reclassificacao(Base):
+    """Categoria escolhida pelo dono para um nome (vale mais que as regras automáticas)."""
+
+    __tablename__ = "reclassificacoes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nome: Mapped[str] = mapped_column(String(120), unique=True)  # contraparte, ou operação
+    categoria: Mapped[str] = mapped_column(String(40))
