@@ -8,6 +8,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 from grammateus.nucleo.banco import Base
 
 
+TIPO_CONTA = "conta"
+TIPO_CARTAO = "cartao"
+
+
 class Conta(Base):
     """Uma conta ou cartão, identificada só pelo apelido (ex.: conta_itau)."""
 
@@ -15,6 +19,7 @@ class Conta(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     rotulo: Mapped[str] = mapped_column(String(80), unique=True)
+    tipo: Mapped[str] = mapped_column(String(10), default=TIPO_CONTA)  # conta ou cartao
 
 
 class ArquivoImportado(Base):

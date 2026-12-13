@@ -108,12 +108,29 @@ def _formas_das_palavras(grupo: str, rotulo: str) -> list[list[str]]:
     return formas
 
 
+def _abreviar(forma: str) -> str:
+    """Troca a palavra principal pela inicial, mantendo o conector: 'de Tal' vira 'de T'."""
+    palavras = _palavras(forma)
+    return " ".join([*palavras[:-1], palavras[-1][0]])
+
+
 def _combinacoes(formas: list[list[str]]) -> Iterator[str]:
-    """Todas as combinações dos nomes, na ordem em que aparecem."""
+    """Todas as combinações dos nomes, na ordem em que aparecem.
+
+    Com 2 ou mais nomes, também as abreviadas ('Carlos E R Santos'): pelo menos um
+    nome inteiro e pelo menos uma inicial.
+    """
     for tamanho in range(1, len(formas) + 1):
         for indices in itertools.combinations(range(len(formas)), tamanho):
-            for escolha in itertools.product(*(formas[i] for i in indices)):
-                yield " ".join(escolha)
+            for abreviar in itertools.product((False, True), repeat=tamanho):
+                if all(abreviar):  # só iniciais: casaria com qualquer um
+                    continue
+                opcoes = [
+                    sorted({_abreviar(f) for f in formas[i]}) if ab else formas[i]
+                    for i, ab in zip(indices, abreviar)
+                ]
+                for escolha in itertools.product(*opcoes):
+                    yield " ".join(escolha)
 
 
 def _chaves_nome_combinado(valor: str, rotulo: str) -> list[str]:

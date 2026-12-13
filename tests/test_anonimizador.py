@@ -264,6 +264,61 @@ def test_endereco_invalido_recusa(valor):
         Anonimizador({"endereco_casa": valor})
 
 
+# ---------- nome abreviado, como em faturas: 'Fulano E R Silva' ----------
+
+
+@pytest.fixture
+def anon_abreviado() -> Anonimizador:
+    return Anonimizador({"nome_dono": "Beltrano Álvaro+de Tal Souza"})
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "Beltrano A T Souza",  # iniciais do meio, sobrenome do fim inteiro
+        "Beltrano A Souza",
+        "Beltrano T Souza",
+        "Beltrano Á. T. Souza",  # pontos e acento na inicial
+        "BELTRANO A DE T SOUZA",  # 'de' junto do sobrenome
+        "T Souza Beltrano A",  # ordem invertida (sobrenome primeiro)
+        "Beltrano Álvaro T Souza",  # um nome inteiro e as outras iniciais
+        "Beltrano Álvaro de Tal Souza",  # nome completo continua valendo
+    ],
+)
+def test_nome_abreviado_e_trocado(anon_abreviado, texto):
+    assert anon_abreviado.anonimizar(f"Titular: {texto}.") == "Titular: [NOME DONO]."
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "B A T Souza",  # todos os nomes abreviados: não vale
+        "Beltrano A T S",  # todos os sobrenomes abreviados: não vale
+    ],
+)
+def test_nome_todo_abreviado_nao_e_trocado(anon_abreviado, texto):
+    assert anon_abreviado.anonimizar(texto) == texto
+
+
+def test_nome_abreviado_e_vazamento_se_nao_trocado(anon_abreviado):
+    with pytest.raises(VazamentoDetectado):
+        anon_abreviado.verificar_sem_vazamento("fatura de Beltrano A T Souza")
+
+
+def test_sobrenomes_em_ordem_trocada_nao_sao_trocados(anon_abreviado):
+    assert anon_abreviado.anonimizar("Souza T Beltrano A") == "Souza T Beltrano A"
+
+
+def test_nome_abreviado_nao_pega_terceiros(anon_abreviado):
+    for texto in ("Beltrano B T Souza", "Fulano A T Souza", "Beltrano A T Silva"):
+        assert anon_abreviado.anonimizar(texto) == texto
+
+
+def test_muitos_nomes_com_iniciais_estouram_o_limite_em_vez_de_enfraquecer():
+    with pytest.raises(ValorInvalido, match="combinações demais"):
+        Anonimizador({"nome_dono": "Aaaa Bbbb Cccc Dddd+Eeee Ffff Gggg Hhhh"})
+
+
 # ---------- conta, agência e cartão: números curtos, só isolados ----------
 
 
