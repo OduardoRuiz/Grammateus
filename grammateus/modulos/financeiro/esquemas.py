@@ -16,6 +16,16 @@ class TransacaoLida(BaseModel):
     fitid: str | None = None
 
 
+class FaturaLida(BaseModel):
+    """O que se leu da fatura do cartão. Saída (compra) é negativa, como no extrato."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    cartao_bruto: str = Field(repr=False)  # final do cartão, só em memória
+    transacoes: list[TransacaoLida]
+    subtotal_centavos: int | None = None  # o "Subtotal" impresso na fatura, se houver
+
+
 class ExtratoLido(BaseModel):
     """O que se leu do arquivo: a conta bruta e os lançamentos."""
 

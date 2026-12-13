@@ -7,7 +7,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 
 from grammateus.modulos.financeiro import servicos  # noqa: F401  (garante o pacote)
-from grammateus.modulos.financeiro.modelos import ArquivoImportado, Conta, Transacao
+from grammateus.modulos.financeiro.modelos import TIPO_CARTAO, TIPO_CONTA, ArquivoImportado, Conta, Transacao
 from grammateus.modulos.financeiro.servicos import importacao
 from grammateus.modulos.financeiro.servicos.importacao import (
     ArquivoJaImportado,
@@ -68,6 +68,15 @@ def test_importa_e_resume(sessao, anon):
         (-7002, "JUROS LIMITE", None),
     ]
     assert sessao.scalar(select(Conta.rotulo)) == "conta_itau"
+
+
+def test_nomes_dos_tipos_de_conta_sao_os_gravados_no_banco():
+    assert (TIPO_CONTA, TIPO_CARTAO) == ("conta", "cartao")
+
+
+def test_conta_do_ofx_e_do_tipo_conta_por_padrao(sessao, anon):
+    importar_ofx(sessao, anon, _ofx("98765-4", BASE), HOJE)
+    assert sessao.scalar(select(Conta.tipo)) == "conta"
 
 
 def test_dados_pessoais_nao_chegam_ao_banco(sessao, anon):
