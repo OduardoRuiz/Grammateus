@@ -1,0 +1,22 @@
+# Segredos e dados pessoais: nunca no repositório
+.env
+chave_claude.md
+.env.*
+!.env.example
+*.xlsx
+*.xls
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+entrada/
+dados_originais/
+*.pdf
+*.csv
+*.ofx
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/

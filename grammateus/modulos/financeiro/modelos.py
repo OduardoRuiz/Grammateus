@@ -1,0 +1,52 @@
+"""Tabelas do módulo financeiro. Valores em centavos (inteiros), nunca em float."""
+
+from datetime import date
+
+from sqlalchemy import Date, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+
+from grammateus.nucleo.banco import Base
+
+
+class Conta(Base):
+    """Uma conta ou cartão, identificada só pelo apelido (ex.: conta_itau)."""
+
+    __tablename__ = "contas"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    rotulo: Mapped[str] = mapped_column(String(80), unique=True)
+
+
+class ArquivoImportado(Base):
+    """Um arquivo já importado: só o hash, nunca o nome ou o caminho original."""
+
+    __tablename__ = "arquivos_importados"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    sha256: Mapped[str] = mapped_column(String(64), unique=True)
+    conta_id: Mapped[int] = mapped_column(ForeignKey("contas.id"))
+    importado_em: Mapped[date] = mapped_column(Date)
+    transacoes_lidas: Mapped[int] = mapped_column(Integer)
+    transacoes_novas: Mapped[int] = mapped_column(Integer)
+
+
+class Transacao(Base):
+    """Um lançamento do extrato, com a descrição já anonimizada."""
+
+    __tablename__ = "transacoes"
+    __table_args__ = (
+        # linhas idênticas no mesmo arquivo ganham números de ocorrência diferentes
+        UniqueConstraint(
+            "conta_id", "data", "valor_centavos", "descricao", "ocorrencia", name="uq_transacao"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    conta_id: Mapped[int] = mapped_column(ForeignKey("contas.id"))
+    data: Mapped[date] = mapped_column(Date, index=True)
+    valor_centavos: Mapped[int] = mapped_column(Integer)  # negativo = saída
+    descricao: Mapped[str] = mapped_column(Text)
+    operacao: Mapped[str] = mapped_column(String(40))
+    contraparte: Mapped[str | None] = mapped_column(String(120), default=None)
+    fitid: Mapped[str | None] = mapped_column(String(40), default=None)
+    ocorrencia: Mapped[int] = mapped_column(Integer, default=1)
