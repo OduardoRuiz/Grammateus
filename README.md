@@ -46,7 +46,10 @@ são anonimizados, por escolha minha, e vão para a API da IA.
 | Anonimizador com testes | pronto |
 | Importador de extrato OFX (sem duplicar) | pronto |
 | Extrato do cartão (xlsx) | planejado |
-| Consultas de gastos e mentor financeiro | planejado |
+| Consultas de gastos e ferramentas para a IA | pronto |
+| Mentor: limite do mês, gastos fixos, "quanto ainda posso gastar" e projeção | pronto |
+| Mentor: comparação com meses anteriores e gastos acima do normal | planejado |
+| Categorias de despesa (regras e troca manual) | planejado |
 | Agente (tool calling) e chat no painel | planejado |
 | Backup diário criptografado | planejado |
 | Contratos (ficha estruturada e busca por cláusula) | planejado |

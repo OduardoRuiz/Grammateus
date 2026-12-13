@@ -1,0 +1,155 @@
+"""Consultas de gastos. Só lê o banco: quem calcula é o SQL, nunca a IA.
+
+Valores de saída são centavos POSITIVOS. O pagamento de fatura do cartão aparece em
+linha separada, para não ser contado duas vezes quando o extrato do cartão entrar.
+"""
+
+import calendar
+import re
+import unicodedata
+from datetime import date
+
+from sqlalchemy import ColumnElement, func, select
+from sqlalchemy.orm import Session
+
+from grammateus.modulos.financeiro.esquemas import (
+    GastoLinha,
+    GastosCom,
+    NomeTotal,
+    Periodo,
+    ResumoPeriodo,
+)
+from grammateus.modulos.financeiro.modelos import Transacao
+
+OPERACAO_FATURA = "FATURA PAGA"
+LIMITE_MAXIMO = 50
+NOMES_NA_RESPOSTA = 10
+
+
+class PeriodoInvalido(Exception):
+    """Ano ou mês fora do que existe."""
+
+
+class LimiteInvalido(Exception):
+    """O limite de itens pedido está fora de 1 a LIMITE_MAXIMO."""
+
+
+class ConsultaVazia(Exception):
+    """O nome procurado não tem nenhuma letra ou número."""
+
+
+def periodo_do_mes(ano: int, mes: int) -> Periodo:
+    """Do dia 1 ao último dia do mês."""
+    try:
+        ultimo_dia = calendar.monthrange(ano, mes)[1]
+        return Periodo(inicio=date(ano, mes, 1), fim=date(ano, mes, ultimo_dia))
+    except ValueError:
+        raise PeriodoInvalido("Mês ou ano inválido.") from None
+
+
+def _no_periodo(periodo: Periodo) -> tuple[ColumnElement[bool], ...]:
+    """Condições SQL: data dentro do período, com início e fim incluídos."""
+    return (Transacao.data >= periodo.inicio, Transacao.data <= periodo.fim)
+
+
+def _gasto_comum() -> tuple[ColumnElement[bool], ...]:
+    """Saída de dinheiro que não é pagamento de fatura."""
+    return (Transacao.valor_centavos < 0, Transacao.operacao != OPERACAO_FATURA)
+
+
+def _conferir_limite(limite: int) -> None:
+    if not 1 <= limite <= LIMITE_MAXIMO:
+        raise LimiteInvalido(f"O limite deve estar entre 1 e {LIMITE_MAXIMO}.")
+
+
+def _soma(sessao: Session, periodo: Periodo, *condicoes: ColumnElement[bool]) -> int:
+    """Soma dos valores (com sinal) das transações do período que cumprem as condições."""
+    consulta = select(func.coalesce(func.sum(Transacao.valor_centavos), 0)).where(
+        *_no_periodo(periodo), *condicoes
+    )
+    return int(sessao.scalar(consulta))
+
+
+def resumo_do_periodo(sessao: Session, periodo: Periodo) -> ResumoPeriodo:
+    """Gastos, fatura paga e entradas do período."""
+    gastos = -_soma(sessao, periodo, *_gasto_comum())
+    fatura = -_soma(
+        sessao, periodo, Transacao.valor_centavos < 0, Transacao.operacao == OPERACAO_FATURA
+    )
+    entradas = _soma(sessao, periodo, Transacao.valor_centavos > 0)
+    return ResumoPeriodo(
+        periodo=periodo,
+        gastos_centavos=gastos,
+        fatura_paga_centavos=fatura,
+        saiu_total_centavos=gastos + fatura,
+        entradas_centavos=entradas,
+    )
+
+
+def maiores_gastos(sessao: Session, periodo: Periodo, limite: int = 5) -> list[GastoLinha]:
+    """Os maiores gastos individuais do período (fatura do cartão fora)."""
+    _conferir_limite(limite)
+    consulta = (
+        select(Transacao)
+        .where(*_no_periodo(periodo), *_gasto_comum())
+        .order_by(Transacao.valor_centavos, Transacao.data, Transacao.id)
+        .limit(limite)
+    )
+    return [
+        GastoLinha(
+            data=t.data,
+            valor_centavos=-t.valor_centavos,
+            operacao=t.operacao,
+            contraparte=t.contraparte,
+            descricao=t.descricao,
+        )
+        for t in sessao.scalars(consulta)
+    ]
+
+
+def _gastos_por_nome(sessao: Session, periodo: Periodo) -> list[NomeTotal]:
+    """Total gasto por nome de pessoa ou loja (só lançamentos que têm nome)."""
+    total = func.sum(-Transacao.valor_centavos)
+    consulta = (
+        select(Transacao.contraparte, total, func.count())
+        .where(*_no_periodo(periodo), *_gasto_comum(), Transacao.contraparte.is_not(None))
+        .group_by(Transacao.contraparte)
+    )
+    return [
+        NomeTotal(nome=nome, total_centavos=int(soma), quantidade=quantidade)
+        for nome, soma, quantidade in sessao.execute(consulta)
+    ]
+
+
+def _ordenar(nomes: list[NomeTotal]) -> list[NomeTotal]:
+    """Maior total primeiro; em empate, ordem alfabética."""
+    return sorted(nomes, key=lambda n: (-n.total_centavos, n.nome))
+
+
+def maiores_contrapartes(sessao: Session, periodo: Periodo, limite: int = 5) -> list[NomeTotal]:
+    """Com quem mais se gastou no período."""
+    _conferir_limite(limite)
+    return _ordenar(_gastos_por_nome(sessao, periodo))[:limite]
+
+
+def _palavras(texto: str) -> set[str]:
+    """Palavras em minúsculas e sem acento: 'Açaí do Zé' -> {'acai', 'do', 'ze'}."""
+    sem_acento = "".join(c for c in unicodedata.normalize("NFKD", texto) if not unicodedata.combining(c))
+    return set(re.findall(r"[a-z0-9]+", sem_acento.casefold()))
+
+
+def gastos_com(sessao: Session, quem: str, periodo: Periodo) -> GastosCom:
+    """Quanto se gastou com quem tem TODAS as palavras de 'quem' no nome.
+
+    'flavio' acha 'FLAVIO'; 'mercado' acha 'MERCADO BOM'; 'ana' NÃO acha 'ANALU'.
+    A resposta lista os nomes que casaram, para o caso de mais de um.
+    """
+    procuradas = _palavras(quem)
+    if not procuradas:
+        raise ConsultaVazia("Informe o nome a procurar.")
+    achados = _ordenar([n for n in _gastos_por_nome(sessao, periodo) if procuradas <= _palavras(n.nome)])
+    return GastosCom(
+        total_centavos=sum(n.total_centavos for n in achados),
+        quantidade=sum(n.quantidade for n in achados),
+        nomes=achados[:NOMES_NA_RESPOSTA],
+    )
