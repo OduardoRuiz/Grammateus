@@ -17,7 +17,8 @@ from grammateus.nucleo.ferramentas import Ferramenta, RegistroFerramentas
 LIMITE_NA_FERRAMENTA = 20
 AVISO_FATURA = (
     "A fatura paga do cartão aparece separada dos gastos, para não contar duas vezes "
-    "as compras do cartão."
+    "as compras do cartão. Nos meses com o detalhe do cartão importado, as compras já estão "
+    "nos gastos e a fatura paga fica de fora do total (aparece em fatura_paga_ja_detalhada)."
 )
 
 
@@ -90,8 +91,19 @@ def _total_do_mes(contexto: Contexto, args: ArgsTotalDoMes) -> dict[str, Any]:
         "periodo": _periodo(periodo),
         "gastos": _dinheiro(resumo.gastos_centavos),
         "fatura_paga_do_cartao": _dinheiro(resumo.fatura_paga_centavos),
+        "fatura_paga_ja_detalhada": _dinheiro(resumo.fatura_ja_detalhada_centavos),
         "saiu_total": _dinheiro(resumo.saiu_total_centavos),
         "entradas": _dinheiro(resumo.entradas_centavos),
+        "aviso": AVISO_FATURA,
+    }
+
+
+def _gastos_por_dia(contexto: Contexto, args: Periodo) -> dict[str, Any]:
+    """Quanto saiu em cada dia de um período."""
+    dias = consultas.gastos_por_dia(contexto.sessao, args)
+    return {
+        "periodo": _periodo(args),
+        "dias": [{"data": d.data.isoformat(), "total": _dinheiro(d.total_centavos)} for d in dias],
         "aviso": AVISO_FATURA,
     }
 
@@ -260,6 +272,12 @@ FERRAMENTAS = (
         descricao="Os maiores gastos individuais de um período (datas AAAA-MM-DD, fim incluído).",
         argumentos=ArgsMaioresGastos,
         funcao=_maiores_gastos,
+    ),
+    Ferramenta(
+        nome="gastos_por_dia",
+        descricao="Quanto saiu em cada dia de um período (datas AAAA-MM-DD, fim incluído).",
+        argumentos=Periodo,
+        funcao=_gastos_por_dia,
     ),
     Ferramenta(
         nome="gastos_com",

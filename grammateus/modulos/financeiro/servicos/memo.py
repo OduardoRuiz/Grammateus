@@ -10,6 +10,8 @@ SEM_CONTRAPARTE = (
     "REC BILHETE", "RENEGOCIACAO ITAU", "REND PAGO",
 )  # fmt: skip
 OPERACAO_DESCONHECIDA = "OUTRA"
+OPERACAO_COMPRA_CARTAO = "COMPRA CARTAO"  # compra na fatura do cartão (xlsx)
+OPERACAO_ESTORNO_CARTAO = "DEV CARTAO"  # estorno na fatura; "DEV" a põe em "devoluções"
 DATA_NO_FIM = re.compile(r"\s+\d{2}[ /]\d{2}$")  # ex.: "08 12" ou "08/12"
 
 _OPERACOES = COM_CONTRAPARTE + SEM_CONTRAPARTE

@@ -61,9 +61,11 @@ class ResumoPeriodo(BaseModel):
 
     periodo: Periodo
     gastos_centavos: int
-    fatura_paga_centavos: int
+    fatura_paga_centavos: int  # a que ainda conta no total
     saiu_total_centavos: int
     entradas_centavos: int
+    # paga, mas já detalhada pelas compras do cartão do mesmo mês: fora do total
+    fatura_ja_detalhada_centavos: int
 
 
 class GastoLinha(BaseModel):
@@ -76,6 +78,15 @@ class GastoLinha(BaseModel):
     operacao: str
     contraparte: str | None
     descricao: str
+
+
+class DiaTotal(BaseModel):
+    """Quanto saiu num dia (só dias com saída aparecem)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    data: date
+    total_centavos: int
 
 
 class NomeTotal(BaseModel):

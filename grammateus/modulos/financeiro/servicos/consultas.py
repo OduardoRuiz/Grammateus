@@ -1,7 +1,8 @@
 """Consultas de gastos. Só lê o banco: quem calcula é o SQL, nunca a IA.
 
 Valores de saída são centavos POSITIVOS. O pagamento de fatura do cartão aparece em
-linha separada, para não ser contado duas vezes quando o extrato do cartão entrar.
+linha separada. Nos meses em que as compras do cartão foram importadas, a fatura paga
+fica de fora do total, para não contar duas vezes.
 """
 
 import calendar
@@ -9,17 +10,19 @@ import re
 import unicodedata
 from datetime import date
 
-from sqlalchemy import ColumnElement, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import ColumnElement, and_, func, not_, select
+from sqlalchemy.orm import Session, aliased
 
 from grammateus.modulos.financeiro.esquemas import (
+    DiaTotal,
     GastoLinha,
     GastosCom,
     NomeTotal,
     Periodo,
     ResumoPeriodo,
 )
-from grammateus.modulos.financeiro.modelos import Transacao
+from grammateus.modulos.financeiro.modelos import TIPO_CARTAO, Conta, Transacao
+from grammateus.modulos.financeiro.servicos.memo import OPERACAO_ESTORNO_CARTAO
 
 OPERACAO_FATURA = "FATURA PAGA"
 LIMITE_MAXIMO = 50
@@ -69,6 +72,39 @@ def gasto_comum() -> tuple[ColumnElement[bool], ...]:
     return (Transacao.valor_centavos < 0, Transacao.operacao != OPERACAO_FATURA)
 
 
+def fatura_escondida() -> ColumnElement[bool]:
+    """Linha de FATURA PAGA de um mês que já tem compras do cartão importadas.
+
+    Nesses meses o detalhe do cartão substitui a fatura; nos outros ela continua contando.
+    """
+    cartao = aliased(Transacao)
+    mesmo_mes = func.strftime("%Y-%m", cartao.data) == func.strftime("%Y-%m", Transacao.data)
+    detalhe = (
+        select(cartao.id)
+        .join(Conta, Conta.id == cartao.conta_id)
+        .where(Conta.tipo == TIPO_CARTAO, mesmo_mes)
+        .exists()
+    )
+    return and_(Transacao.operacao == OPERACAO_FATURA, detalhe)
+
+
+def meses_com_dados(sessao: Session) -> list[str]:
+    """Os meses (AAAA-MM) que têm algum lançamento, do mais antigo ao mais novo."""
+    mes = func.strftime("%Y-%m", Transacao.data)
+    return list(sessao.scalars(select(mes).distinct().order_by(mes)))
+
+
+def mes_tem_cartao(sessao: Session, ano: int, mes: int) -> bool:
+    """O mês tem compras do cartão importadas?"""
+    consulta = (
+        select(Transacao.id)
+        .join(Conta, Conta.id == Transacao.conta_id)
+        .where(Conta.tipo == TIPO_CARTAO, *no_periodo(periodo_do_mes(ano, mes)))
+        .limit(1)
+    )
+    return sessao.scalar(consulta) is not None
+
+
 def _conferir_limite(limite: int) -> None:
     if not 1 <= limite <= LIMITE_MAXIMO:
         raise LimiteInvalido(f"O limite deve estar entre 1 e {LIMITE_MAXIMO}.")
@@ -85,16 +121,20 @@ def _soma(sessao: Session, periodo: Periodo, *condicoes: ColumnElement[bool]) ->
 def resumo_do_periodo(sessao: Session, periodo: Periodo) -> ResumoPeriodo:
     """Gastos, fatura paga e entradas do período."""
     gastos = -_soma(sessao, periodo, *gasto_comum())
-    fatura = -_soma(
-        sessao, periodo, Transacao.valor_centavos < 0, Transacao.operacao == OPERACAO_FATURA
+    fatura_paga = (Transacao.valor_centavos < 0, Transacao.operacao == OPERACAO_FATURA)
+    fatura = -_soma(sessao, periodo, *fatura_paga, not_(fatura_escondida()))
+    ja_detalhada = -_soma(sessao, periodo, *fatura_paga, fatura_escondida())
+    # estorno do cartão abate o gasto de quem comprou; não é dinheiro que entrou na conta
+    entradas = _soma(
+        sessao, periodo, Transacao.valor_centavos > 0, Transacao.operacao != OPERACAO_ESTORNO_CARTAO
     )
-    entradas = _soma(sessao, periodo, Transacao.valor_centavos > 0)
     return ResumoPeriodo(
         periodo=periodo,
         gastos_centavos=gastos,
         fatura_paga_centavos=fatura,
         saiu_total_centavos=gastos + fatura,
         entradas_centavos=entradas,
+        fatura_ja_detalhada_centavos=ja_detalhada,
     )
 
 
@@ -117,6 +157,21 @@ def maiores_gastos(sessao: Session, periodo: Periodo, limite: int = 5) -> list[G
         )
         for t in sessao.scalars(consulta)
     ]
+
+
+def gastos_por_dia(sessao: Session, periodo: Periodo) -> list[DiaTotal]:
+    """Quanto saiu em cada dia do período, do mais antigo ao mais novo.
+
+    Mesma regra do 'saiu no mês': gastos mais a fatura que ainda conta (a escondida fica fora).
+    """
+    total = func.sum(-Transacao.valor_centavos)
+    consulta = (
+        select(Transacao.data, total)
+        .where(*no_periodo(periodo), Transacao.valor_centavos < 0, not_(fatura_escondida()))
+        .group_by(Transacao.data)
+        .order_by(Transacao.data)
+    )
+    return [DiaTotal(data=dia, total_centavos=int(soma)) for dia, soma in sessao.execute(consulta)]
 
 
 def _gastos_por_nome(sessao: Session, periodo: Periodo) -> list[NomeTotal]:

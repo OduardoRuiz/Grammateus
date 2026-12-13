@@ -45,11 +45,13 @@ são anonimizados, por escolha minha, e vão para a API da IA.
 | Base do projeto (config, banco, estrutura) | pronto |
 | Anonimizador com testes | pronto |
 | Importador de extrato OFX (sem duplicar) | pronto |
-| Extrato do cartão (xlsx) | planejado |
+| Fatura do cartão (xlsx): leitura e importação | pronto |
+| Fatura paga some do total nos meses com o detalhe do cartão | pronto |
 | Consultas de gastos e ferramentas para a IA | pronto |
 | Mentor: limite do mês, gastos fixos, "quanto ainda posso gastar" e projeção | pronto |
 | Mentor: comparação com meses anteriores e gastos acima do normal | pronto |
-| Categorias de despesa (regras e troca manual, com confirmação) | pronto (botão no painel: etapa 6) |
+| Categorias de despesa (regras e troca manual, com confirmação) | pronto (botão no painel: falta) |
+| Painel somente leitura (mês, mentor, categorias, fixos) | pronto |
 | Agente (tool calling) e chat no painel | planejado |
 | Backup diário criptografado | planejado |
 | Contratos (ficha estruturada e busca por cláusula) | planejado |
@@ -83,12 +85,51 @@ Coloque o arquivo na pasta de entrada (definida por `PASTA_DADOS` no `.env`) e r
 
 O comando mostra só contagens (lidas, novas, repetidas), nunca valores.
 
+## Importar a fatura do cartão (xlsx)
+
+Mesmo jeito, com o final do cartão registrado no `.env` (`ANON__CARTAO_...`):
+
+```powershell
+.\.venv\Scripts\python -m scripts.importar_cartao NomeDoArquivo.xlsx
+```
+
+O comando confere se a soma das compras bate com o Subtotal da fatura e recusa o
+arquivo se não bater. Não precisa de biblioteca extra.
+
+## Banco de demonstração (dados inventados)
+
+Para ver o painel e testar sem usar dados reais:
+
+```powershell
+.\.venv\Scripts\python -m scripts.popular_demo
+```
+
+Cria `PASTA_DADOS/demo/banco_demo.sqlite` com 12 meses de extrato e fatura de cartão
+inventados (os 3 meses mais antigos ficam sem cartão, para exercitar a regra da fatura).
+Use `--refazer` para recriar. O banco real nunca é tocado.
+
+## Painel (só leitura)
+
+```powershell
+.\.venv\Scripts\python -m scripts.painel --demo     # com os dados inventados
+.\.venv\Scripts\python -m scripts.painel            # com o banco real
+```
+
+Abre em http://127.0.0.1:8000. Tema escuro e gráficos em ECharts: total do mês, anel do
+limite com o "quanto ainda posso gastar", evolução mensal (clique numa barra para abrir o mês),
+ritmo do mês contra o limite com projeção, calendário de gastos por dia, rosca por categoria,
+categorias contra a média, maiores gastos, com quem mais gastei e gastos fixos. O ECharts 5.6.0
+(Apache-2.0) fica em `grammateus/painel/estaticos/vendor/`, com a licença e o hash em `LEIAME.txt`. Escuta **só** em 127.0.0.1 (não existe opção para a rede da casa): para o
+celular use `tailscale serve` e ponha o nome do aparelho em `PAINEL_HOSTS` no `.env`.
+Não carrega nada de fora (sem CDN) e não tem nenhuma rota que grave.
+
 ## Organização
 
 - `grammateus/nucleo/`: configuração, banco e anonimizador (depois: interface do LLM e chat).
+- `grammateus/painel/`: o painel web (FastAPI + HTML/JS puro), só leitura.
 - `grammateus/modulos/financeiro/`: tabelas, esquemas e serviços de extratos. Cada módulo
   novo (contratos...) é uma pasta nova, sem mexer nos outros.
-- `scripts/`: comandos (importar OFX, gerar um OFX falso para testes).
+- `scripts/`: comandos (importar OFX, importar fatura do cartão, banco de demonstração, geradores de arquivos falsos).
 - `tests/`: testes automáticos.
 
 Pilha: Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2 + SQLite, pytest.

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b0820">
+  <title>Grammateus</title>
+  <link rel="icon" href="/estaticos/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/estaticos/painel.css">
+  <script src="/estaticos/vendor/echarts.min.js" defer></script>
+  <script src="/estaticos/painel.js" defer></script>
+</head>
+<body>
+  <header class="topo">
+    <div class="marca">
+      <img src="/estaticos/logo.svg" alt="" width="36" height="36">
+      <div>
+        <h1>Grammateus</h1>
+        <p>Suas finanças, só suas</p>
+      </div>
+    </div>
+    <nav class="mes" aria-label="Mês">
+      <button id="mes-anterior" type="button" aria-label="Mês anterior">‹</button>
+      <select id="mes-escolhido" aria-label="Escolher mês"></select>
+      <button id="mes-seguinte" type="button" aria-label="Próximo mês">›</button>
+    </nav>
+  </header>
+  <main id="conteudo" aria-live="polite">
+    <p class="aviso">Carregando…</p>
+  </main>
+  <footer class="rodape">
+    Painel só de leitura. As categorias são automáticas e podem errar. Apoio ao controle de gastos,
+    não é aconselhamento financeiro.
+  </footer>
+</body>
+</html>
