@@ -219,6 +219,35 @@ conferir se existe wheel para armv7 antes de propor. Python 3.12 na caixa, via
    e cancelamento, e RAG com citação de cláusula.
 9. Telegram como atalho com respostas agregadas (opcional, por último).
 
+## Onde paramos (13/12/2026) e próximos passos
+Pronto: etapas 1 a 5, importador da fatura do cartão (xlsx), banco de demonstração
+(`python -m scripts.popular_demo`) e o painel SOMENTE LEITURA com tema escuro e gráficos em
+ECharts local (`python -m scripts.painel --demo`). 619 testes passando. Painel, cartão e
+demonstração ainda NÃO passaram por testes de mutação.
+
+Próximos passos, em ordem:
+1. Commitar o que está pendente (o dono faz os commits; conferir que `.env` e
+   `chave_claude.md` não entram).
+2. Pequena melhoria: `scripts.painel` e `scripts.popular_demo` devem dizer "falta
+   definir PASTA_DADOS no .env" em vez de "erro inesperado (ValidationError)".
+3. Etapa 6, agente e chat: interface única do LLM (Mistral atrás), tool calling com o registro
+   de ferramentas que já existe, travas no código (IA que finge ter consultado, formato
+   inválido, "hoje" nunca vem da IA), histórico limitado sem resultados de ferramentas, aba de
+   chat no painel. Testes só com fakes, nunca a Mistral real.
+4. Botão de reclassificar categoria no painel: é a primeira ação que GRAVA, então exige
+   confirmação explícita e chama o serviço direto (não a rota de ferramentas).
+5. Rodar as mutações pendentes de tudo (anonimizador com abreviações, leitor de xlsx,
+   importador do cartão, regra da fatura, demonstração, painel, `gastos_por_dia`) e as do
+   chat. O dono pediu para deixar para o fim da fase; os scripts ficam em
+   `mutacao*.py` fora do repositório e podem ser refeitos.
+6. Implantação na caixa e `tailscale serve`: conferir Tailscale em armv7 antes, e NÃO
+   conectar na caixa sem o dono pedir.
+7. Etapas 7 (backup criptografado), 8 (contratos) e 9 (Telegram), como no plano acima.
+
+Pendências do dono, fora do código: apagar o `banco.sqlite` antigo e reimportar os OFX (a
+coluna `tipo` de `contas` é nova); pôr os finais reais do cartão no `.env`
+(`ANON__CARTAO_ITAU=final físico|final virtual`); criar o `.env` a partir do `.env.example`
+com `PASTA_DADOS` fora do repositório.
 ## Ainda em aberto (me pergunte quando chegar a hora)
 - Quais bancos exportam OFX/CSV e com que colunas.
 - Quais tipos de contrato vou ingerir primeiro.
