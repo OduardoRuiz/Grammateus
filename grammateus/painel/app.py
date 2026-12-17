@@ -141,6 +141,7 @@ def criar_app(
     hoje: Callable[[], date] = date.today,
     hosts_extras: list[str] | None = None,
     chat: Chat | None = None,
+    embeddings: Any = None,
 ) -> FastAPI:
     """Monta o painel. 'hoje' é injetado (os testes fixam a data). Sem 'chat', a aba fica indisponível."""
     app = FastAPI(title="Grammateus", docs_url=None, redoc_url=None, openapi_url=None)
@@ -162,7 +163,7 @@ def criar_app(
 
     def contexto_da_requisicao() -> Iterator[Contexto]:
         with fabrica() as sessao:
-            yield Contexto(sessao=sessao, hoje=hoje(), config=config)
+            yield Contexto(sessao=sessao, hoje=hoje(), config=config, embeddings=embeddings)
 
     Ctx = Annotated[Contexto, Depends(contexto_da_requisicao)]
 

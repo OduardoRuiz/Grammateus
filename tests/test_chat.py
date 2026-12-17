@@ -273,3 +273,119 @@ def test_fila_de_pedidos_e_limitada(contexto, registro):
         chat._llm = LLMFalso([chamada("reclassificar_categoria", args)])
         chat.responder("de novo", [], contexto)
     assert chat.confirmar(primeira.pendente.token, contexto).texto == AVISO_PEDIDO_EXPIRADO
+
+
+# ---------- limites exatos (valores escritos por extenso de propósito: pegam troca de constante) ----------
+
+
+def test_limite_de_6_rodadas_com_ferramentas(contexto, registro):
+    llm = LLMFalso([chamada("gastos_fixos")] * 10)
+    assert _chat(llm, registro).responder("fixos?", [], contexto).texto == AVISO_SEM_RESPOSTA
+    assert len(llm.recebidas) == 6
+
+
+def test_pedido_vale_ate_599_segundos_e_vence_aos_600(contexto, registro):
+    agora = [0.0]
+    chat, resposta, _ = _pedido(contexto, registro, relogio=lambda: agora[0])
+    agora[0] = 599.0
+    assert chat.confirmar(resposta.pendente.token, contexto).texto.startswith("Pronto")
+    agora = [0.0]
+    chat, resposta, _ = _pedido(contexto, registro, relogio=lambda: agora[0])
+    agora[0] = 600.0
+    assert chat.confirmar(resposta.pendente.token, contexto).texto == AVISO_PEDIDO_EXPIRADO
+
+
+def test_pedido_vencido_e_descartado_ao_criar_outro(contexto, registro):
+    agora = [0.0]
+    chat, _, nome = _pedido(contexto, registro, relogio=lambda: agora[0])
+    agora[0] = 600.0
+    chat._llm = LLMFalso([chamada("reclassificar_categoria", json.dumps({"nome": nome, "categoria": "transporte"}))])
+    chat.responder("outro", [], contexto)
+    assert len(chat._pedidos) == 1  # o de 600 segundos atrás foi embora
+
+
+def test_fila_guarda_no_maximo_5_pedidos(contexto, registro):
+    chat, _, nome = _pedido(contexto, registro)
+    for _ in range(9):
+        chat._llm = LLMFalso([chamada("reclassificar_categoria", json.dumps({"nome": nome, "categoria": "transporte"}))])
+        chat.responder("de novo", [], contexto)
+    assert len(chat._pedidos) == 5
+
+
+def test_token_tem_22_caracteres_aleatorios(contexto, registro):
+    _, a, _ = _pedido(contexto, registro)
+    _, b, _ = _pedido(contexto, registro)
+    assert len(a.pendente.token) == 22 and a.pendente.token != b.pendente.token
+
+
+def test_dizer_que_consultou_vale_se_a_ferramenta_foi_chamada(contexto, registro):
+    gastos = _total_do_mes(contexto, registro)["gastos"]["texto"]
+    llm = LLMFalso([chamada("total_do_mes", '{"mes": "2026-12"}'), texto(f"Consultei: foram {gastos}.")])
+    assert _chat(llm, registro).responder("quanto?", [], contexto).texto == f"Consultei: foram {gastos}."
+
+
+def test_papeis_do_historico_sao_traduzidos(contexto, registro):
+    llm = LLMFalso([texto("ok")])
+    _chat(llm, registro).responder("c", [Turno("usuario", "a"), Turno("assistente", "b")], contexto)
+    assert [(m["role"], m["content"]) for m in llm.recebidas[0][1:]] == [("user", "a"), ("assistant", "b"), ("user", "c")]
+
+
+def test_resposta_recusada_volta_para_a_ia_com_o_texto_dela(contexto, registro):
+    llm = LLMFalso([RespostaLLM(), texto("Qual mês?")])
+    _chat(llm, registro).responder("oi", [], contexto)
+    assert llm.recebidas[1][-2] == {"role": "assistant", "content": "(vazio)"}
+
+
+def test_chamada_de_ferramenta_vai_com_texto_vazio_e_nao_nulo(contexto, registro):
+    llm = LLMFalso([chamada("gastos_fixos"), texto("Qual mês?")])
+    _chat(llm, registro).responder("fixos", [], contexto)
+    anterior = llm.recebidas[1][-2]
+    assert anterior["role"] == "assistant" and anterior["content"] == "" and anterior["tool_calls"][0]["id"] == "c1"
+
+
+def test_acentos_seguem_sem_escape_para_a_ia(contexto, registro):
+    llm = LLMFalso([chamada("gastos_por_categoria", '{"inicio": "2026-12-01", "fim": "2026-12-31"}'), chamada("total_do_mes", '{"mes": "x"}'), texto("Qual mês?")])
+    _chat(llm, registro).responder("categorias", [], contexto)
+    assert "alimentação" in llm.recebidas[1][-1]["content"]  # resultado da ferramenta
+    assert "inválidos" in llm.recebidas[2][-1]["content"] and "\\u" not in llm.recebidas[2][-1]["content"]
+
+
+# ---------- citação obrigatória e aviso do canal ----------
+
+
+def _registro_com_citacao(clausulas):
+    from pydantic import BaseModel, ConfigDict
+
+    from grammateus.nucleo.ferramentas import Ferramenta
+
+    class Nada(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+
+    r = RegistroFerramentas()
+    r.registrar(Ferramenta(nome="busca", descricao="d", argumentos=Nada, funcao=lambda c, a: {"citar": clausulas, "trechos": ["x"]}))
+    return r
+
+
+def test_resposta_tem_que_citar_a_clausula_devolvida(contexto):
+    llm = LLMFalso([chamada("busca"), texto("A multa é de 20%."), texto("Conforme a cláusula 8, a multa é de 20%.")])
+    r = _chat(llm, _registro_com_citacao(["Cláusula 8"])).responder("multa?", [], contexto)
+    assert "cláusula 8" in r.texto and "recusada" in llm.recebidas[2][-1]["content"]
+
+
+def test_sem_citar_a_ia_e_barrada_ate_desistir(contexto):
+    llm = LLMFalso([chamada("busca")] + [texto("A multa é de 20%.")] * 3)
+    assert _chat(llm, _registro_com_citacao(["Cláusula 8"])).responder("multa?", [], contexto).texto == AVISO_SEM_RESPOSTA
+
+
+def test_citar_vazio_nao_exige_nada(contexto):
+    llm = LLMFalso([chamada("busca"), texto("Não achei nada sobre isso.")])
+    assert _chat(llm, _registro_com_citacao([])).responder("x?", [], contexto).texto == "Não achei nada sobre isso."
+
+
+def test_aviso_do_canal_entra_no_prompt(contexto, registro):
+    llm = LLMFalso([texto("ok")])
+    _chat(llm, registro, aviso_do_canal="CANAL-XYZ").responder("oi", [], contexto)
+    assert llm.recebidas[0][0]["content"].endswith("\nCANAL-XYZ")
+    llm2 = LLMFalso([texto("ok")])
+    _chat(llm2, registro).responder("oi", [], contexto)
+    assert "CANAL" not in llm2.recebidas[0][0]["content"] and not llm2.recebidas[0][0]["content"].endswith("\n")
