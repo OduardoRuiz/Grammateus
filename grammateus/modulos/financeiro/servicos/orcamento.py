@@ -15,9 +15,10 @@ from sqlalchemy.orm import Session
 from grammateus.modulos.financeiro.esquemas import Periodo, SituacaoMes
 from grammateus.modulos.financeiro.servicos.consultas import periodo_do_mes, resumo_do_periodo
 from grammateus.modulos.financeiro.servicos.recorrentes import detectar_fixos
+from grammateus.nucleo.erros import ErroDeNegocio
 
 
-class LimiteNaoDefinido(Exception):
+class LimiteNaoDefinido(ErroDeNegocio):
     """Falta definir LIMITE_MENSAL no .env."""
 
 
