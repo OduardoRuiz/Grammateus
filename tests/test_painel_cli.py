@@ -65,6 +65,9 @@ def test_argumentos_invalidos(com_demo, args):
 
 def test_porta_65535_ainda_vale(com_demo):
     assert preparar(["--porta", "65535", "--demo"], com_demo)[1] == 65535
+    for porta in ("65536", "1023"):
+        with pytest.raises(ArgumentosInvalidos):
+            preparar(["--porta", porta, "--demo"], com_demo)
 
 
 # ---------- qual banco ----------

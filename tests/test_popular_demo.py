@@ -294,3 +294,24 @@ def test_sem_data_usa_a_de_hoje(config, monkeypatch, capsys):
     monkeypatch.setattr(popular_demo, "popular", espia)
     assert main([], config) == 0
     assert capturado["hoje"] == date.today()
+
+
+def test_demo_tem_os_casos_que_exercitam_o_painel(sessao):
+    """Estorno, compra fora do comum, e o 'Pagamento Com Saldo' ignorado pelo importador."""
+    popular(sessao, HOJE)
+    operacoes = {o for (o,) in sessao.execute(select(Transacao.operacao).distinct())}
+    assert {"COMPRA CARTAO", "DEV CARTAO", "FATURA PAGA"} <= operacoes
+    assert sessao.scalar(select(func.count()).where(Transacao.contraparte == "ESTORNO PETZ DIGITAL")) >= 1
+    assert sessao.scalar(select(func.min(Transacao.valor_centavos)).where(Transacao.operacao == "COMPRA CARTAO")) <= -59900
+    assert sessao.scalar(select(func.count()).where(Transacao.contraparte.like("PAGAMENTO COM SALDO%"))) == 0
+
+
+def test_demo_cartao_so_nos_meses_depois_dos_tres_primeiros(sessao):
+    popular(sessao, HOJE)
+    meses = _meses_do_demo(HOJE)
+    com_cartao = {
+        (d.year, d.month) for (d,) in sessao.execute(select(Transacao.data).where(Transacao.operacao == "COMPRA CARTAO"))
+    }
+    assert len(meses) == 13
+    assert not com_cartao & set(meses[:3])
+    assert set(meses[3:12]) <= com_cartao <= set(meses[3:])

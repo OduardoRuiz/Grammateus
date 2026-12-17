@@ -218,3 +218,13 @@ def test_ofx_continua_criando_conta_do_tipo_conta(sessao, anon):
         "conta_itau": "conta",
         "cartao_itau": "cartao",
     }
+
+
+def test_credito_de_1_centavo_de_pagamento_tambem_e_ignorado(sessao, anon):
+    importar_fatura(sessao, anon, fatura_exemplo([(SETEMBRO_01, "Loja", 10.0), (SETEMBRO_01, "Pagamento Com Saldo", -0.01)]), HOJE)
+    assert [t.contraparte for t in _linhas(sessao)] == ["LOJA"]
+
+
+def test_estorno_de_1_centavo_e_devolucao(sessao, anon):
+    importar_fatura(sessao, anon, fatura_exemplo([(SETEMBRO_01, "Estorno Loja", -0.01)]), HOJE)
+    assert [(t.valor_centavos, t.operacao) for t in _linhas(sessao)] == [(1, "DEV CARTAO")]
