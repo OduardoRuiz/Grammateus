@@ -172,7 +172,33 @@ main {
 
 .rodape { max-width: 1040px; margin: 0 auto; padding: 8px 20px 36px; color: var(--suave); font-size: .8rem; }
 
-button:focus-visible, select:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+/* abas */
+.abas { display: flex; gap: 6px; }
+.abas button, .chat button, .categoria button, .categoria select {
+  min-height: 38px; padding: 0 16px; border: 1px solid var(--borda); border-radius: 999px;
+  background: var(--cartao); color: var(--texto); font: inherit; font-weight: 600; cursor: pointer;
+}
+.abas button.ativa { background: linear-gradient(90deg, var(--coral), var(--rosa)); border-color: transparent; color: #1a0f2e; }
+
+/* chat */
+.chat { max-width: 1040px; margin: 0 auto; padding: 20px; display: grid; gap: 14px; }
+.chat[hidden], main[hidden], .mes[hidden], .pendente[hidden] { display: none; }
+.conversa { display: grid; gap: 10px; min-height: 40vh; align-content: start; }
+.msg { max-width: 85%; padding: 10px 14px; border-radius: 16px; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--borda); }
+.msg.usuario { justify-self: end; background: var(--cartao-2); }
+.msg.assistente { justify-self: start; background: var(--cartao); }
+.msg.erro { color: var(--ruim); }
+.pendente { border: 1px solid var(--coral); border-radius: var(--raio); padding: 12px 14px; display: grid; gap: 10px; background: var(--cartao); }
+.pendente .botoes, .envio { display: flex; gap: 8px; }
+.envio input { flex: 1; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--borda); background: var(--cartao); color: var(--texto); font: inherit; }
+.chat button:disabled { opacity: .4; cursor: default; }
+
+/* botão de trocar categoria nas listas */
+.categoria { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.categoria button, .categoria select { min-height: 32px; padding: 0 12px; font-size: .82rem; }
+.categoria .link { background: none; border: 0; color: var(--lilas); text-decoration: underline; padding: 0; min-height: 0; }
+
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
 
 @media (max-width: 480px) {
   main { padding: 14px; gap: 14px; }

@@ -482,11 +482,57 @@ function blocoLista(titulo, itens, montar, vazio) {
   return c;
 }
 
-function itemLista(nome, valor, sub) {
+function itemLista(nome, valor, sub, comCategoria = false) {
   const li = el("li");
   juntar(li, el("span", "nome", nome), el("span", "valor", valor));
   if (sub) li.append(el("span", "sub", sub));
+  if (comCategoria) li.append(botaoCategoria(nome));
   return li;
+}
+
+// Trocar a categoria de um nome é a ÚNICA ação do painel que grava: pede confirmação explícita.
+let categoriasPermitidas = null;
+
+function botaoCategoria(nome) {
+  const caixa = el("div", "categoria");
+  const abrir = el("button", "link", "Mudar categoria");
+  abrir.type = "button";
+  abrir.addEventListener("click", async () => {
+    abrir.remove();
+    try {
+      categoriasPermitidas = categoriasPermitidas || (await buscar("/api/categorias")).categorias;
+    } catch {
+      caixa.append(el("span", "detalhe", "Não consegui carregar as categorias."));
+      return;
+    }
+    const lista = el("select");
+    lista.setAttribute("aria-label", `Nova categoria de ${nome}`);
+    lista.append(new Option("Escolha…", ""));
+    categoriasPermitidas.forEach((c) => lista.append(new Option(c, c)));
+    const salvar = el("button", null, "Salvar");
+    salvar.type = "button";
+    salvar.addEventListener("click", () => trocarCategoria(nome, lista.value, caixa));
+    juntar(caixa, lista, salvar);
+  });
+  caixa.append(abrir);
+  return caixa;
+}
+
+async function trocarCategoria(nome, categoria, caixa) {
+  if (!categoria) return;
+  const texto = `Trocar a categoria de "${nome}" para "${categoria}"? Vale para todos os lançamentos com esse nome.`;
+  if (!window.confirm(texto)) return;
+  try {
+    const r = await fetch("/api/reclassificar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nome, categoria, confirmado: true }),
+    });
+    if (!r.ok) throw new Error(String(r.status));
+    await abrirMes(estado.mes);
+  } catch {
+    caixa.append(el("span", "detalhe", "Não consegui trocar a categoria."));
+  }
 }
 
 function blocoFixos(d) {
@@ -568,13 +614,13 @@ function desenhar(d) {
     blocoLista(
       "Maiores gastos",
       d.maiores_gastos.gastos,
-      (g) => itemLista(g.contraparte || g.operacao, g.valor.texto, `${dia(g.data)} · ${g.operacao}`),
+      (g) => itemLista(g.contraparte || g.operacao, g.valor.texto, `${dia(g.data)} · ${g.operacao}`, true),
       "Sem gastos neste mês.",
     ),
     blocoLista(
       "Com quem mais gastei",
       d.com_quem.nomes,
-      (n) => itemLista(n.nome, n.total.texto, plural(n.quantidade, "lançamento", "lançamentos")),
+      (n) => itemLista(n.nome, n.total.texto, plural(n.quantidade, "lançamento", "lançamentos"), true),
       "Sem gastos com nome neste mês.",
     ),
   );

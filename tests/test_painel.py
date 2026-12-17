@@ -147,7 +147,7 @@ def test_a_ferramenta_que_grava_nao_existe_no_painel():
 
 def test_nao_ha_rota_de_ferramentas_nem_de_escrita(cliente):
     assert cliente.get("/api/ferramentas/reclassificar_categoria").status_code == 404
-    assert cliente.get("/api/reclassificar").status_code == 404
+    assert cliente.get("/api/reclassificar").status_code == 405  # só existe por POST, com confirmação
 
 
 def test_documentacao_automatica_desligada(cliente):

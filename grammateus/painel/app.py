@@ -1,28 +1,36 @@
-"""Painel SÓ DE LEITURA: entrega os números do módulo financeiro em JSON e serve a página.
+"""Painel: entrega os números do módulo financeiro em JSON, serve a página e o chat.
 
-Reaproveita as mesmas ferramentas da IA (assim o painel e o chat mostram sempre os mesmos
-números), num registro que NÃO tem as ferramentas que gravam. Escuta só em 127.0.0.1 (quem
-abre para o celular é o `tailscale serve`) e só aceita os nomes de host permitidos.
+Os números vêm das mesmas ferramentas da IA (assim o painel e o chat mostram sempre o
+mesmo), num registro SÓ DE LEITURA. Só há duas rotas que gravam, ambas por ação explícita
+do dono: trocar a categoria de um nome (exige `confirmado: true`) e confirmar um pedido do
+chat (token de uso único). Escuta só em 127.0.0.1 (quem abre para o celular é o
+`tailscale serve`) e só aceita os nomes de host permitidos.
 """
 
 from collections.abc import Callable, Iterator
 from datetime import date
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import sessionmaker
+from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from grammateus.modulos.financeiro.ferramentas import FERRAMENTAS
+from grammateus.modulos.financeiro.servicos import categorias
 from grammateus.modulos.financeiro.servicos.consultas import meses_com_dados, periodo_do_mes
 from grammateus.modulos.financeiro.servicos.orcamento import LimiteNaoDefinido
+from grammateus.nucleo.anonimizador import AnonimizacaoErro
+from grammateus.nucleo.chat import MAX_TEXTO, Chat, RespostaChat, Turno
 from grammateus.nucleo.config import Configuracao
 from grammateus.nucleo.contexto import Contexto
+from grammateus.nucleo.erros import ErroDeNegocio
 from grammateus.nucleo.ferramentas import RegistroFerramentas
+from grammateus.nucleo.llm import LLMIndisponivel, LLMRespostaInvalida
 
 PASTA_ESTATICOS = Path(__file__).parent / "estaticos"
 HOSTS_LOCAIS = ("localhost", "127.0.0.1")
@@ -40,6 +48,42 @@ MesConsulta = Annotated[
 ]
 
 
+class TurnoEntrada(BaseModel):
+    """Uma mensagem anterior da conversa, como o navegador a guarda."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    papel: Literal["usuario", "assistente"]
+    texto: str = Field(max_length=MAX_TEXTO)
+
+
+class PerguntaEntrada(BaseModel):
+    """O que o chat recebe: a pergunta e as últimas mensagens (só texto)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    pergunta: str = Field(min_length=1, max_length=MAX_TEXTO)
+    historico: list[TurnoEntrada] = Field(default_factory=list, max_length=20)
+
+
+class TokenEntrada(BaseModel):
+    """Identifica o pedido de confirmação que o chat criou."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    token: str = Field(min_length=10, max_length=64)
+
+
+class ReclassificarEntrada(BaseModel):
+    """Troca de categoria feita pelo dono no botão. Sem `confirmado: true` não grava."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    nome: str = Field(min_length=1, max_length=120)
+    categoria: str = Field(min_length=1, max_length=60)
+    confirmado: Literal[True]
+
+
 def _registro_so_leitura() -> RegistroFerramentas:
     """Um registro com as ferramentas que apenas leem (a que grava nem existe aqui)."""
     registro = RegistroFerramentas()
@@ -47,6 +91,10 @@ def _registro_so_leitura() -> RegistroFerramentas:
         if not ferramenta.grava:
             registro.registrar(ferramenta)
     return registro
+
+
+class ChatIndisponivel(Exception):
+    """O painel foi montado sem chat."""
 
 
 def _mes_de(dia: date) -> str:
@@ -92,8 +140,9 @@ def criar_app(
     fabrica: sessionmaker,
     hoje: Callable[[], date] = date.today,
     hosts_extras: list[str] | None = None,
+    chat: Chat | None = None,
 ) -> FastAPI:
-    """Monta o painel. 'hoje' é injetado (os testes fixam a data)."""
+    """Monta o painel. 'hoje' é injetado (os testes fixam a data). Sem 'chat', a aba fica indisponível."""
     app = FastAPI(title="Grammateus", docs_url=None, redoc_url=None, openapi_url=None)
     registro = _registro_so_leitura()
     permitidos = [*HOSTS_LOCAIS, *config.hosts_do_painel, *(hosts_extras or [])]
@@ -131,6 +180,67 @@ def criar_app(
             resumo = registro.executar("total_do_mes", {"mes": mes}, contexto)
             itens.append({"mes": mes, "saiu_total": resumo["saiu_total"], "entradas": resumo["entradas"]})
         return {"hoje": contexto.hoje.isoformat(), "meses": itens}
+
+    @app.get("/api/categorias")
+    def api_categorias() -> dict[str, Any]:
+        """A lista fechada de categorias (para o botão de trocar)."""
+        return {"categorias": list(categorias.CATEGORIAS)}
+
+    @app.post("/api/reclassificar")
+    def api_reclassificar(entrada: ReclassificarEntrada, contexto: Ctx) -> Any:
+        """O dono trocou a categoria de um nome. Chama o serviço direto e dá o commit."""
+        try:
+            alterados = categorias.reclassificar(contexto.sessao, entrada.nome, entrada.categoria)
+            contexto.sessao.commit()
+        except ErroDeNegocio as erro:
+            contexto.sessao.rollback()
+            return JSONResponse({"erro": str(erro)}, status_code=404 if "Nenhum" in str(erro) else 422)
+        return {"nomes_alterados": alterados, "categoria": entrada.categoria}
+
+    def _resposta_do_chat(resposta: RespostaChat) -> dict[str, Any]:
+        pendente = resposta.pendente
+        return {
+            "texto": resposta.texto,
+            "pendente": {"token": pendente.token, "resumo": pendente.resumo} if pendente else None,
+        }
+
+    def _chat_ou_erro() -> Chat:
+        if chat is None:
+            raise ChatIndisponivel
+        return chat
+
+    @app.exception_handler(ChatIndisponivel)
+    async def sem_chat(_: Request, __: ChatIndisponivel) -> JSONResponse:
+        return JSONResponse({"erro": "O chat não está configurado (falta a chave da API no .env)."}, status_code=503)
+
+    @app.exception_handler(LLMIndisponivel)
+    @app.exception_handler(LLMRespostaInvalida)
+    async def llm_com_problema(_: Request, erro: Exception) -> JSONResponse:
+        return JSONResponse({"erro": str(erro)}, status_code=502)  # mensagens já sem conteúdo
+
+    @app.exception_handler(AnonimizacaoErro)
+    async def bloqueada(_: Request, __: AnonimizacaoErro) -> JSONResponse:
+        return JSONResponse({"erro": "A mensagem foi bloqueada pela anonimização e não foi enviada."}, status_code=422)
+
+    @app.get("/api/chat/status")
+    def api_chat_status() -> dict[str, bool]:
+        return {"disponivel": chat is not None}
+
+    @app.post("/api/chat")
+    def api_chat(entrada: PerguntaEntrada, contexto: Ctx) -> dict[str, Any]:
+        """Uma pergunta ao agente. O histórico traz só texto e é cortado no chat."""
+        historico = [Turno(t.papel, t.texto) for t in entrada.historico]
+        return _resposta_do_chat(_chat_ou_erro().responder(entrada.pergunta, historico, contexto))
+
+    @app.post("/api/chat/confirmar")
+    def api_chat_confirmar(entrada: TokenEntrada, contexto: Ctx) -> dict[str, Any]:
+        """O dono clicou em confirmar num pedido do chat."""
+        return _resposta_do_chat(_chat_ou_erro().confirmar(entrada.token, contexto))
+
+    @app.post("/api/chat/cancelar")
+    def api_chat_cancelar(entrada: TokenEntrada) -> dict[str, Any]:
+        """O dono desistiu do pedido."""
+        return _resposta_do_chat(_chat_ou_erro().cancelar(entrada.token))
 
     @app.get("/", include_in_schema=False)
     def pagina() -> FileResponse:
