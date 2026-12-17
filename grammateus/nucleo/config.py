@@ -4,7 +4,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 RAIZ_PROJETO = Path(__file__).resolve().parents[2]
@@ -87,3 +87,15 @@ class Configuracao(BaseSettings):
     def pasta_entrada(self) -> Path:
         """Pasta onde ficam os arquivos a importar (única que o anonimizador lê)."""
         return self.pasta_dados / "entrada"
+
+
+def carregar_configuracao() -> Configuracao:
+    """Lê o .env. Se faltar ou estiver errado, diz QUAIS campos (nunca os valores)."""
+    try:
+        return Configuracao()
+    except ValidationError as erro:
+        campos = sorted({str(e["loc"][0]).upper() for e in erro.errors() if e["loc"]})
+        faltando = sorted({str(e["loc"][0]).upper() for e in erro.errors() if e["type"] == "missing"})
+        if faltando:
+            raise ConfiguracaoInvalida(f"falta definir {', '.join(faltando)} no .env.") from None
+        raise ConfiguracaoInvalida(f"valor inválido no .env: {', '.join(campos)}.") from None

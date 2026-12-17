@@ -118,3 +118,27 @@ def test_chave_nao_aparece_no_texto():
     assert "chave-falsa-123" not in repr(config)
     assert "chave-falsa-123" not in str(config)
     assert config.mistral_chave_api.get_secret_value() == "chave-falsa-123"
+
+
+def test_carregar_configuracao_sem_pasta_dados_diz_o_que_falta(monkeypatch, tmp_path):
+    """Sem PASTA_DADOS, a mensagem é clara e não mostra nenhum valor."""
+    from grammateus.nucleo import config as modulo
+
+    monkeypatch.delenv("PASTA_DADOS", raising=False)
+    monkeypatch.setattr(modulo, "RAIZ_PROJETO", tmp_path)  # sem .env por perto
+    monkeypatch.setitem(modulo.Configuracao.model_config, "env_file", tmp_path / ".env")
+    with pytest.raises(modulo.ConfiguracaoInvalida, match="falta definir PASTA_DADOS no .env"):
+        modulo.carregar_configuracao()
+
+
+def test_carregar_configuracao_valor_invalido_nao_repete_o_valor(monkeypatch, tmp_path):
+    from grammateus.nucleo import config as modulo
+
+    monkeypatch.setenv("PASTA_DADOS", str(tmp_path))
+    monkeypatch.setenv("MISTRAL_MODELO", "ok")
+    monkeypatch.setenv("PAINEL_HOSTS", "a")
+    monkeypatch.setenv("LIMITE_MENSAL", "abc-segredo")
+    monkeypatch.setitem(modulo.Configuracao.model_config, "env_file", tmp_path / ".env")
+    with pytest.raises(modulo.ConfiguracaoInvalida) as e:
+        modulo.carregar_configuracao()
+    assert "LIMITE_MENSAL" in str(e.value) and "segredo" not in str(e.value)

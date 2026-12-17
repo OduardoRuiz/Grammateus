@@ -16,7 +16,7 @@ import uvicorn
 from fastapi import FastAPI
 
 from grammateus.nucleo.banco import criar_fabrica_sessao, criar_motor
-from grammateus.nucleo.config import Configuracao
+from grammateus.nucleo.config import Configuracao, ConfiguracaoInvalida, carregar_configuracao
 from grammateus.painel.app import criar_app
 
 ENDERECO = "127.0.0.1"  # fixo de propósito: não existe opção para escutar na rede da casa
@@ -51,7 +51,7 @@ def _ler_argumentos(argumentos: list[str]) -> tuple[bool, int]:
 def preparar(argumentos: list[str], config: Configuracao | None = None) -> tuple[FastAPI, int]:
     """Monta o painel sem subir o servidor. Devolve (aplicação, porta)."""
     demo, porta = _ler_argumentos(argumentos)
-    config = config or Configuracao()
+    config = config or carregar_configuracao()
     caminho = config.pasta_dados / "demo" / "banco_demo.sqlite" if demo else config.caminho_banco
     if not caminho.is_file():
         dica = " Crie com: python -m scripts.popular_demo" if demo else " Importe um extrato primeiro."
@@ -68,7 +68,7 @@ def main(argumentos: list[str], config: Configuracao | None = None) -> int:
     except ArgumentosInvalidos as erro:
         print(erro)
         return 2
-    except BancoNaoEncontrado as erro:
+    except (BancoNaoEncontrado, ConfiguracaoInvalida) as erro:
         print(f"Não subi o painel: {erro}")
         return 1
     except Exception as erro:  # noqa: BLE001 - sem detalhes na tela (privacidade)
