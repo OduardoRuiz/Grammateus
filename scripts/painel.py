@@ -18,12 +18,14 @@ from decimal import Decimal
 import uvicorn
 from fastapi import FastAPI
 
+from grammateus.modulos.contratos.ferramentas import registrar_ferramentas as registrar_contratos
 from grammateus.modulos.financeiro.ferramentas import registrar_ferramentas
 from grammateus.nucleo.anonimizador import Anonimizador
-from grammateus.nucleo.banco import criar_fabrica_sessao, criar_motor
+from grammateus.nucleo.banco import criar_fabrica_sessao, criar_motor, criar_tabelas
 from grammateus.nucleo.config import Configuracao, ConfiguracaoInvalida, carregar_configuracao
 from grammateus.nucleo.chat import Chat
 from grammateus.nucleo.ferramentas import RegistroFerramentas
+from grammateus.nucleo.embeddings import ClienteEmbeddings, EmbeddingsMistral
 from grammateus.nucleo.llm import ClienteLLM, ClienteMistral, LLMNaoConfigurado
 from grammateus.painel.app import criar_app
 
@@ -68,13 +70,24 @@ def montar_chat(config: Configuracao, demo: bool, llm: ClienteLLM | None = None)
         return None, "Chat desligado: defina os valores ANON__ no .env para anonimizar as perguntas."
     registro = RegistroFerramentas()
     registrar_ferramentas(registro)
+    registrar_contratos(registro)
     return Chat(llm, registro, anonimizador), None
 
 
+def _embeddings(config: Configuracao) -> ClienteEmbeddings | None:
+    """Embeddings da Mistral (busca nos contratos), se houver chave."""
+    if config.mistral_chave_api is None or not config.mistral_chave_api.get_secret_value().strip():
+        return None
+    return EmbeddingsMistral(config.mistral_chave_api, config.mistral_modelo_embeddings, config.mistral_url_base)
+
+
 def preparar(
-    argumentos: list[str], config: Configuracao | None = None, llm: ClienteLLM | None = None
+    argumentos: list[str],
+    config: Configuracao | None = None,
+    llm: ClienteLLM | None = None,
+    embeddings: ClienteEmbeddings | None = None,
 ) -> tuple[FastAPI, int]:
-    """Monta o painel sem subir o servidor. Devolve (aplicação, porta). 'llm' é para os testes."""
+    """Monta o painel sem subir o servidor. Devolve (aplicação, porta). 'llm' e 'embeddings' são para os testes."""
     demo, porta = _ler_argumentos(argumentos)
     config = config or carregar_configuracao()
     caminho = config.pasta_dados / "demo" / "banco_demo.sqlite" if demo else config.caminho_banco
@@ -86,7 +99,10 @@ def preparar(
     chat, aviso = montar_chat(config, demo, llm)
     if aviso:
         print(aviso)
-    return criar_app(config, criar_fabrica_sessao(criar_motor(caminho)), chat=chat), porta
+    motor = criar_motor(caminho)
+    criar_tabelas(motor)  # só acrescenta tabelas que faltam (ex.: contratos); nunca cria o arquivo
+    app = criar_app(config, criar_fabrica_sessao(motor), chat=chat, embeddings=embeddings or _embeddings(config))
+    return app, porta
 
 
 def main(argumentos: list[str], config: Configuracao | None = None) -> int:

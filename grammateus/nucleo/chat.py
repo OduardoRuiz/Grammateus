@@ -4,6 +4,7 @@ Regras que valem aqui, TODAS conferidas no código (não só no prompt):
 - a IA nunca manda 'hoje', ids ou caminhos: 'hoje' vem do Contexto;
 - valores em reais na resposta têm que ter vindo de uma ferramenta nesta mesma rodada;
 - a IA não pode dizer que consultou ou gravou algo sem ter chamado a ferramenta;
+- se uma ferramenta devolve "citar" (ex.: cláusulas do contrato), a resposta tem que citar uma delas;
 - ferramenta que grava nunca roda pela IA: vira um pedido de confirmação ao dono;
 - o histórico guarda só o texto das perguntas e respostas, nunca os resultados das
   ferramentas, e é limitado às últimas mensagens;
@@ -41,6 +42,7 @@ MAX_PEDIDOS_PENDENTES = 5
 AVISO_SEM_RESPOSTA = (
     "Não consegui responder com segurança. Tente reformular a pergunta, por exemplo dizendo o mês ou o nome."
 )
+AVISO_SEM_CITACAO = "a resposta não cita nenhuma das cláusulas devolvidas pela ferramenta"
 AVISO_PEDIDO_EXPIRADO = "Esse pedido de confirmação não existe mais (venceu ou já foi usado). Peça de novo."
 
 PROMPT_DO_SISTEMA = """Você é o Grammateus, um assistente privado sobre as finanças do dono. \
@@ -55,7 +57,9 @@ você mesmo: repita só os valores (já escritos em reais) que as ferramentas de
 alterado.
 - Não dê recomendação de investimento. Seu papel é analisar gastos; lembre, quando fizer sentido, \
 que é apoio e não aconselhamento financeiro.
-- As ferramentas só enxergam os dados do extrato. Não há contratos disponíveis ainda."""
+- Sobre contratos, use as ferramentas de contrato e CITE a cláusula de onde veio a informação; \
+cálculos só valem com a ficha revisada pelo dono (se a ferramenta disser que não foi revisada, avise). \
+Nunca invente cláusula nem valor. Lembre que isso não substitui conferir o contrato."""
 
 _PADRAO_VALOR = re.compile(r"-?R\$\s*\d[\d.]*,\d{2}")
 _PADRAO_GRAVOU = re.compile(
@@ -108,7 +112,9 @@ def _resumo(nome: str, argumentos: BaseModel) -> str:
     return f"{nome} ({campos})" if campos else nome
 
 
-def motivo_da_recusa(texto: str, resultados: list[str], chamou_ferramenta: bool) -> str | None:
+def motivo_da_recusa(
+    texto: str, resultados: list[str], chamou_ferramenta: bool, citacoes: list[str] | None = None
+) -> str | None:
     """Diz por que a resposta da IA não pode seguir, ou None se está ok."""
     conhecidos = _sem_espacos(" ".join(resultados))
     for valor in _PADRAO_VALOR.findall(texto):
@@ -118,6 +124,8 @@ def motivo_da_recusa(texto: str, resultados: list[str], chamou_ferramenta: bool)
         return "você disse que alterou algo, mas ferramentas que gravam só criam um pedido de confirmação"
     if not chamou_ferramenta and _PADRAO_CONSULTOU.search(texto):
         return "você disse que consultou os dados, mas não chamou nenhuma ferramenta"
+    if citacoes and not any(c.lower() in texto.lower() for c in citacoes):
+        return AVISO_SEM_CITACAO
     return None
 
 
@@ -130,7 +138,9 @@ class Chat:
         registro: RegistroFerramentas,
         anonimizador: Anonimizador | None = None,
         relogio: Callable[[], float] = time.monotonic,
+        aviso_do_canal: str = "",
     ) -> None:
+        self._aviso_do_canal = aviso_do_canal
         self._llm = llm
         self._registro = registro
         self._anonimizador = anonimizador
@@ -143,17 +153,18 @@ class Chat:
         """Responde a uma pergunta. Erros do LLM e do anonimizador sobem para quem chamou."""
         mensagens = self._mensagens_iniciais(pergunta, historico, contexto)
         resultados: list[str] = []
+        citacoes: list[str] = []
         chamou = False
         correcoes = 0
         for _ in range(MAX_RODADAS):
             resposta = self._llm.conversar(mensagens, self._registro.descricoes())
             if resposta.chamadas:
                 chamou = True
-                pendente = self._rodar_chamadas(resposta, mensagens, resultados, contexto)
+                pendente = self._rodar_chamadas(resposta, mensagens, resultados, citacoes, contexto)
                 if pendente is not None:
                     return RespostaChat(f"Posso fazer isto: {pendente.resumo}. Você confirma?", pendente)
                 continue
-            motivo = self._conferir(resposta, resultados, chamou)
+            motivo = self._conferir(resposta, resultados, chamou, citacoes)
             if motivo is None:
                 return RespostaChat(resposta.texto or "")
             correcoes += 1
@@ -168,7 +179,11 @@ class Chat:
     def _mensagens_iniciais(self, pergunta: str, historico: list[Turno], contexto: Contexto) -> list[dict[str, Any]]:
         """Prompt, últimas mensagens (só texto, já anonimizadas) e a pergunta."""
         mensagens: list[dict[str, Any]] = [
-            {"role": "system", "content": PROMPT_DO_SISTEMA.format(hoje=contexto.hoje.isoformat())}
+            {
+                "role": "system",
+                "content": PROMPT_DO_SISTEMA.format(hoje=contexto.hoje.isoformat())
+                + (f"\n{self._aviso_do_canal}" if self._aviso_do_canal else ""),
+            }
         ]
         for turno in historico[-MAX_HISTORICO:]:
             papel = "user" if turno.papel == "usuario" else "assistant"
@@ -182,13 +197,18 @@ class Chat:
         return self._anonimizador.anonimizar(texto) if self._anonimizador else texto
 
     @staticmethod
-    def _conferir(resposta: RespostaLLM, resultados: list[str], chamou: bool) -> str | None:
+    def _conferir(resposta: RespostaLLM, resultados: list[str], chamou: bool, citacoes: list[str]) -> str | None:
         if not resposta.texto:
             return "a resposta veio vazia ou em formato inválido"
-        return motivo_da_recusa(resposta.texto, resultados, chamou)
+        return motivo_da_recusa(resposta.texto, resultados, chamou, citacoes)
 
     def _rodar_chamadas(
-        self, resposta: RespostaLLM, mensagens: list[dict[str, Any]], resultados: list[str], contexto: Contexto
+        self,
+        resposta: RespostaLLM,
+        mensagens: list[dict[str, Any]],
+        resultados: list[str],
+        citacoes: list[str],
+        contexto: Contexto,
     ) -> AcaoPendente | None:
         """Roda as ferramentas pedidas. Se alguma grava, devolve o pedido de confirmação."""
         mensagens.append(
@@ -207,6 +227,7 @@ class Chat:
                 resultado: dict[str, Any] = self._registro.executar(chamada.nome, chamada.argumentos, contexto)
                 conteudo = json.dumps(resultado, ensure_ascii=False)
                 resultados.append(conteudo)
+                citacoes.extend(str(c) for c in resultado.get("citar", []) if c)
             except ConfirmacaoNecessaria as pedido:
                 pendente = pendente or self._guardar_pedido(pedido)
                 conteudo = json.dumps({"erro": "Ainda NÃO foi executado: aguarda a confirmação do dono."})
