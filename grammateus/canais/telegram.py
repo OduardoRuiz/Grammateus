@@ -1,0 +1,195 @@
+"""Telegram como atalho para perguntas de BAIXO RISCO.
+
+O Telegram não tem criptografia ponta a ponta, então aqui só saem respostas AGREGADAS
+(totais e comparações, nunca listas de lançamentos nem nomes). Isso é garantido pelo
+registro de ferramentas (só as agregadas existem para este canal), não só pelo prompt.
+Só responde ao seu user id, em conversa privada; qualquer outra pessoa é ignorada em silêncio.
+Nada de conteúdo vai para log, e o token nunca aparece em mensagens de erro.
+"""
+
+import logging
+import time
+from collections.abc import Callable
+from datetime import date
+from typing import Any
+
+import httpx
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
+from sqlalchemy.orm import sessionmaker
+
+from grammateus.modulos.financeiro.ferramentas import FERRAMENTAS
+from grammateus.nucleo.anonimizador import AnonimizacaoErro, Anonimizador
+from grammateus.nucleo.chat import Chat, Turno
+from grammateus.nucleo.config import Configuracao
+from grammateus.nucleo.contexto import Contexto
+from grammateus.nucleo.ferramentas import RegistroFerramentas
+from grammateus.nucleo.llm import ClienteLLM, LLMIndisponivel, LLMRespostaInvalida
+
+registro_de_log = logging.getLogger(__name__)
+
+FERRAMENTAS_AGREGADAS = frozenset(
+    {"total_do_mes", "quanto_posso_gastar", "gastos_por_categoria", "comparar_com_meses_anteriores"}
+)
+AVISO_DO_CANAL = (
+    "Você está falando pelo Telegram, que NÃO é criptografado de ponta a ponta. Responda curto, só com "
+    "totais e comparações. Se pedirem lista de gastos, nomes ou detalhes, diga que isso só está no painel."
+)
+MAX_RESPOSTA = 800
+TEMPO_DE_ESPERA = 25  # segundos de long polling
+PAUSA_APOS_ERRO = 5.0
+MAX_HISTORICO = 6
+AJUDA = (
+    "Oi! Pergunte coisas como: 'quanto gastei em dezembro?', 'quanto ainda posso gastar?' ou "
+    "'gastei mais que o normal?'. Detalhes de lançamentos só no painel."
+)
+
+
+class _Remetente(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: int
+
+
+class _Conversa(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: int
+    type: str = ""
+
+
+class _Mensagem(BaseModel):
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+    chat: _Conversa
+    from_: _Remetente | None = Field(default=None, alias="from")  # 'from' é palavra reservada do Python
+    text: str | None = None
+
+
+class Atualizacao(BaseModel):
+    """Uma novidade vinda do Telegram (só o que usamos)."""
+
+    model_config = ConfigDict(extra="ignore")
+    update_id: int
+    message: _Mensagem | None = None
+
+
+class ErroTelegram(Exception):
+    """Falha ao falar com o Telegram (mensagem sem token nem conteúdo)."""
+
+
+class ClienteTelegram:
+    """Fala com a API de bots do Telegram por HTTPS."""
+
+    def __init__(self, token: SecretStr, cliente_http: httpx.Client | None = None) -> None:
+        self._token = token
+        self._http = cliente_http or httpx.Client(timeout=TEMPO_DE_ESPERA + 10)
+
+    def _chamar(self, metodo: str, corpo: dict[str, Any]) -> Any:
+        url = f"https://api.telegram.org/bot{self._token.get_secret_value()}/{metodo}"
+        try:
+            resposta = self._http.post(url, json=corpo)
+            dados = resposta.json()
+        except (httpx.HTTPError, ValueError) as erro:
+            raise ErroTelegram(f"Falha ao falar com o Telegram ({type(erro).__name__}).") from None
+        if resposta.status_code != 200 or not isinstance(dados, dict) or dados.get("ok") is not True:
+            raise ErroTelegram(f"O Telegram recusou o pedido (código {resposta.status_code}).")
+        return dados.get("result")
+
+    def novidades(self, deslocamento: int) -> list[Atualizacao]:
+        """Mensagens novas a partir de 'deslocamento' (long polling)."""
+        bruto = self._chamar(
+            "getUpdates", {"offset": deslocamento, "timeout": TEMPO_DE_ESPERA, "allowed_updates": ["message"]}
+        )
+        if not isinstance(bruto, list):
+            raise ErroTelegram("Resposta inesperada do Telegram.")
+        itens: list[Atualizacao] = []
+        for item in bruto:
+            try:
+                itens.append(Atualizacao.model_validate(item))
+            except ValidationError:
+                continue  # formato que não usamos: ignora
+        return itens
+
+    def enviar(self, conversa: int, texto: str) -> None:
+        """Manda uma mensagem de texto."""
+        self._chamar("sendMessage", {"chat_id": conversa, "text": texto})
+
+
+def registro_agregado() -> RegistroFerramentas:
+    """Registro SÓ com as ferramentas agregadas (nenhuma que liste lançamentos, nomes ou grave)."""
+    registro = RegistroFerramentas()
+    for ferramenta in FERRAMENTAS:
+        if ferramenta.nome in FERRAMENTAS_AGREGADAS and not ferramenta.grava:
+            registro.registrar(ferramenta)
+    return registro
+
+
+class BotTelegram:
+    """Recebe perguntas do dono e responde com o Chat (ferramentas agregadas)."""
+
+    def __init__(
+        self,
+        telegram: ClienteTelegram,
+        llm: ClienteLLM,
+        anonimizador: Anonimizador,
+        usuario_permitido: int,
+        fabrica: sessionmaker,
+        config: Configuracao,
+        hoje: Callable[[], date] = date.today,
+    ) -> None:
+        self._telegram = telegram
+        self._usuario = usuario_permitido
+        self._fabrica = fabrica
+        self._config = config
+        self._hoje = hoje
+        self._chat = Chat(llm, registro_agregado(), anonimizador, aviso_do_canal=AVISO_DO_CANAL)
+        self._historico: list[Turno] = []
+
+    def _autorizada(self, mensagem: _Mensagem) -> bool:
+        """Só o dono, em conversa privada (o id da conversa é o do próprio dono)."""
+        return (
+            mensagem.from_ is not None
+            and mensagem.from_.id == self._usuario
+            and mensagem.chat.id == self._usuario
+            and mensagem.chat.type == "private"
+        )
+
+    def processar(self, atualizacao: Atualizacao) -> bool:
+        """Trata uma mensagem. Devolve True se respondeu (False se ignorou)."""
+        mensagem = atualizacao.message
+        if mensagem is None or not self._autorizada(mensagem):
+            return False  # silêncio: não revela que o bot existe para outras pessoas
+        pergunta = (mensagem.text or "").strip()
+        if not pergunta:
+            self._telegram.enviar(self._usuario, "Só entendo texto.")
+        elif pergunta.startswith("/"):
+            self._telegram.enviar(self._usuario, AJUDA)
+        else:
+            self._telegram.enviar(self._usuario, self._responder(pergunta))
+        return True
+
+    def _responder(self, pergunta: str) -> str:
+        try:
+            with self._fabrica() as sessao:
+                contexto = Contexto(sessao=sessao, hoje=self._hoje(), config=self._config)
+                resposta = self._chat.responder(pergunta, self._historico, contexto)
+        except (LLMIndisponivel, LLMRespostaInvalida):
+            return "Não consegui responder agora. Tente de novo em instantes."
+        except AnonimizacaoErro:
+            return "Essa mensagem foi bloqueada pela anonimização e não foi enviada."
+        texto = resposta.texto[:MAX_RESPOSTA]
+        self._historico = [*self._historico, Turno("usuario", pergunta), Turno("assistente", texto)][-MAX_HISTORICO:]
+        return texto
+
+    def rodar(
+        self, continuar: Callable[[], bool] = lambda: True, dormir: Callable[[float], None] = time.sleep
+    ) -> None:
+        """Laço principal: busca novidades e responde. Em erro de rede, espera e tenta de novo."""
+        deslocamento = 0
+        while continuar():
+            try:
+                for item in self._telegram.novidades(deslocamento):
+                    deslocamento = max(deslocamento, item.update_id + 1)
+                    self.processar(item)
+            except ErroTelegram as erro:
+                registro_de_log.warning("telegram: %s", erro)
+                dormir(PAUSA_APOS_ERRO)
+            except Exception as erro:  # noqa: BLE001 - uma mensagem ruim não derruba o bot; sem conteúdo no log
+                registro_de_log.warning("telegram: erro ao tratar mensagem (%s)", type(erro).__name__)

@@ -219,44 +219,35 @@ conferir se existe wheel para armv7 antes de propor. Python 3.12 na caixa, via
    e cancelamento, e RAG com citação de cláusula.
 9. Telegram como atalho com respostas agregadas (opcional, por último).
 
-## Onde paramos (13/12/2026) e próximos passos
-Pronto: etapas 1 a 5, importador da fatura do cartão (xlsx), banco de demonstração
-(`python -m scripts.popular_demo`) e o painel SOMENTE LEITURA com tema escuro e gráficos em
-ECharts local (`python -m scripts.painel --demo`). 619 testes passando. Painel, cartão e
-demonstração ainda NÃO passaram por testes de mutação.
+## Onde paramos (17/12/2026) e próximos passos
+Pronto e testado com dados FALSOS (nunca com a Mistral, o Telegram ou contratos reais): etapas 1 a 5,
+fatura do cartão, painel com gráficos, etapa 6 (LLM + chat com travas + aba de chat + botão de
+reclassificar com confirmação), etapa 7 (backup criptografado AES-256-GCM, `python -m scripts.backup`),
+etapa 8 (contratos: `scripts.importar_contrato`, `scripts.revisar_contrato`, carência, cancelamento e
+busca com citação da cláusula) e etapa 9 (bot do Telegram só com respostas agregadas,
+`python -m scripts.telegram`). Mutação automática feita em quase tudo; os sobreviventes restantes são
+equivalentes (constantes de dado inventado, flags `frozen`, códigos de saída). Dependências novas
+(avisadas): `cryptography` (wheel armv7 existe) e `pypdf` (Python puro).
 
-Próximos passos, em ordem:
-1. Commitar o que está pendente (o dono faz os commits; conferir que `.env` e
-   `chave_claude.md` não entram).
-2. Pequena melhoria: `scripts.painel` e `scripts.popular_demo` devem dizer "falta
-   definir PASTA_DADOS no .env" em vez de "erro inesperado (ValidationError)".
-3. Etapa 6, agente e chat: interface única do LLM (Mistral atrás), tool calling com o registro
-   de ferramentas que já existe, travas no código (IA que finge ter consultado, formato
-   inválido, "hoje" nunca vem da IA), histórico limitado sem resultados de ferramentas, aba de
-   chat no painel. Testes só com fakes, nunca a Mistral real.
-4. Botão de reclassificar categoria no painel: é a primeira ação que GRAVA, então exige
-   confirmação explícita e chama o serviço direto (não a rota de ferramentas).
-5. Rodar as mutações pendentes de tudo (anonimizador com abreviações, leitor de xlsx,
-   importador do cartão, regra da fatura, demonstração, painel, `gastos_por_dia`) e as do
-   chat. O dono pediu para deixar para o fim da fase; os scripts ficam em
-   `mutacao*.py` fora do repositório e podem ser refeitos.
-6. Implantação na caixa e `tailscale serve`: conferir Tailscale em armv7 antes, e NÃO
-   conectar na caixa sem o dono pedir.
-7. Etapas 7 (backup criptografado), 8 (contratos) e 9 (Telegram), como no plano acima.
-
-Pendências do dono, fora do código: apagar o `banco.sqlite` antigo e reimportar os OFX (a
-coluna `tipo` de `contas` é nova); pôr os finais reais do cartão no `.env`
-(`ANON__CARTAO_ITAU=final físico|final virtual`); criar o `.env` a partir do `.env.example`
-com `PASTA_DADOS` fora do repositório.
+Próximos passos, todos do dono ou que exigem o dono:
+1. Revisar e dar push dos commits.
+2. Criar o `.env` a partir do `.env.example` (PASTA_DADOS fora do repositório, chave Mistral,
+   BACKUP_SENHA, BACKUP_DESTINO, finais do cartão); apagar o `banco.sqlite` antigo e reimportar os OFX.
+3. Testar com UM contrato real (importar, revisar a ficha, conferir o texto anonimizado) e só então
+   apagar o original.
+4. Pedir ZDR à Mistral (opcional) e ativar 2FA/aprovação de dispositivos no Tailscale.
+5. Implantação na caixa e `tailscale serve`: conferir Tailscale em armv7 antes; NÃO conectar na caixa
+   sem o dono pedir. Agendar o backup diário e levar a pasta de backups ao celular.
+6. Telegram: criar o bot (BotFather), pôr TELEGRAM_TOKEN e TELEGRAM_USUARIO no `.env`.
+7. Restauração testada na caixa real (o teste automático já cobre ida e volta).
 ## Ainda em aberto (me pergunte quando chegar a hora)
 - Quais bancos exportam OFX/CSV e com que colunas.
 - Quais tipos de contrato vou ingerir primeiro.
 - Categorias de despesa.
 - Criptografia na caixa (partição de dados com senha?) e se a caixa precisa
   dos valores reais do .env para anonimizar as perguntas do chat.
-- Ferramenta de criptografia do backup (nova dependência: avisar antes).
 - Tailscale na caixa 3 (armv7): conferir suporte antes da etapa 6.
-- Modelo de embeddings do RAG (vai para a API; ZDR cobre embeddings).
+- Modelo de embeddings do RAG: padrão `mistral-embed` (vai para a API; ZDR cobre embeddings).
 
 ## Para começar
 Leia tudo, me diga em poucas linhas o que entendeu, aponte qualquer

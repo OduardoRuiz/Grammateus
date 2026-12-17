@@ -212,3 +212,33 @@ def test_restaurar_ignora_nomes_perigosos_no_pacote(tmp_path):
     arquivo.write_bytes(criptografar(saida.getvalue(), SENHA))
     restaurar(arquivo, SENHA, tmp_path / "novo")
     assert not (tmp_path / "fugiu.txt").exists() and [p.name for p in (tmp_path / "novo").iterdir()] == ["banco.sqlite"]
+
+
+# ---------- compatibilidade do formato (um backup de hoje tem que abrir amanhã) ----------
+
+
+def test_chave_derivada_e_sempre_a_mesma_para_mesma_senha_e_sal():
+    """Fixa o scrypt (N=2**15, r=8, p=1): mudar qualquer parâmetro tornaria os backups antigos ilegíveis."""
+    assert backup._chave("senha-de-teste-123", bytes(range(16))).hex() == (
+        "aa15ed75a0d90dbd2233d911f1df00c3232b9ef1a32d9f70be36818d1646ca9d"
+    )
+
+
+def test_formato_do_arquivo_tem_magia_sal_16_nonce_12_e_etiqueta_16():
+    assert len(criptografar(b"", SENHA)) == 8 + 16 + 12 + 16
+    assert len(criptografar(b"abc", SENHA)) == 8 + 16 + 12 + 3 + 16
+
+
+def test_cria_pasta_de_destino_aninhada_e_aceita_pasta_ja_existente(banco, tmp_path):
+    destino = tmp_path / "a" / "b" / "c"
+    fazer_backup(banco, destino, SENHA, AGORA)
+    fazer_backup(banco, destino, SENHA, AGORA + timedelta(days=1))  # a pasta já existe
+    assert len(listar_backups(destino)) == 2
+
+
+def test_restaura_em_pasta_aninhada_e_em_pasta_vazia_existente(banco, tmp_path):
+    arquivo = fazer_backup(banco, tmp_path / "d", SENHA, AGORA)
+    restaurar(arquivo, SENHA, tmp_path / "x" / "y" / "z")
+    (tmp_path / "vazia").mkdir()
+    restaurar(arquivo, SENHA, tmp_path / "vazia")
+    assert (tmp_path / "vazia" / "banco.sqlite").is_file()
