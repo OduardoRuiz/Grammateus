@@ -486,3 +486,148 @@ def test_mensagens_de_erro_nao_trazem_valor_nem_texto(anon):
         mensagem = f"{erro} {erro!r}"
         for trecho in proibidos:
             assert trecho.lower() not in mensagem.lower()
+
+
+# ---------- bordas e limites (reforço dos testes de mutação) ----------
+
+
+def _um(rotulo: str, valor: str) -> Anonimizador:
+    return Anonimizador({rotulo: valor})
+
+
+@pytest.mark.parametrize(
+    ("rotulo", "valor", "texto"),
+    [
+        ("cpf_x", "111.444.777-35", "11144477735 e mais"),  # valor logo na posição 0
+        ("conta_itau", "98765", "98765 e mais"),
+        ("nome_x", "Zelador Bento", "Zelador Bento e mais"),
+    ],
+)
+def test_verificacao_pega_vazamento_na_primeira_posicao(rotulo, valor, texto):
+    with pytest.raises(VazamentoDetectado):
+        _um(rotulo, valor).verificar_sem_vazamento(texto)
+
+
+def test_conta_no_comeco_do_texto_e_texto_terminando_em_zero():
+    a = _um("conta_itau", "98765")
+    assert a.anonimizar("98765 total 100") == "[CONTA ITAU] total 100"
+    assert a.anonimizar("0098765") == "[CONTA ITAU]"
+    assert a.anonimizar("098765 x") == "[CONTA ITAU] x"  # o zero à esquerda vai junto
+
+
+def test_conta_colada_em_outro_digito_nao_e_trocada_nem_no_inicio():
+    a = _um("conta_itau", "98765")
+    assert a.anonimizar("398765") == "398765"
+    assert a.anonimizar("987651") == "987651"
+    assert a.anonimizar("x98765y") == "x[CONTA ITAU]y"
+
+
+def test_conta_com_zeros_a_esquerda_antes_de_outro_digito():
+    a = _um("conta_itau", "98765")
+    assert a.anonimizar("5000098765") == "5000098765"  # zeros colados num dígito: é outro número
+
+
+@pytest.mark.parametrize("tamanho", [4, 20])
+def test_numero_de_conta_aceita_de_4_a_20_digitos(tamanho):
+    assert _um("conta_x", "7" * tamanho).anonimizar("a " + "7" * tamanho) == "a [CONTA X]"
+
+
+@pytest.mark.parametrize("tamanho", [3, 21])
+def test_numero_de_conta_recusa_menos_de_4_ou_mais_de_20(tamanho):
+    with pytest.raises(ValorInvalido):
+        _um("conta_x", "7" * tamanho)
+
+
+@pytest.mark.parametrize("tamanho", [10, 11, 12, 13])
+def test_telefone_aceita_de_10_a_13_digitos(tamanho):
+    valor = ("55" + "11912345678")[:tamanho] if tamanho > 11 else "11912345678"[:tamanho]
+    _um("telefone_x", valor)
+
+
+@pytest.mark.parametrize("tamanho", [9, 14])
+def test_telefone_recusa_9_ou_14_digitos(tamanho):
+    with pytest.raises(ValorInvalido):
+        _um("telefone_x", "5" * tamanho)
+
+
+def test_telefone_fixo_de_10_digitos_acha_sem_ddd_e_com_55():
+    a = _um("telefone_fixo", "(11) 3456-7890")
+    assert a.anonimizar("ligue 3456-7890") == "ligue [TELEFONE FIXO]"
+    assert a.anonimizar("+55 11 3456-7890") == "+[TELEFONE FIXO]"
+    assert a.anonimizar("5511 34567890") == "[TELEFONE FIXO]"
+
+
+def test_celular_de_11_digitos_acha_sem_ddd():
+    a = _um("telefone_cel", "(11) 91234-5678")
+    assert a.anonimizar("zap 91234-5678") == "zap [TELEFONE CEL]"
+    assert a.anonimizar("zap 1234-5678") == "zap 1234-5678"  # só 8 dígitos não basta num celular
+
+
+def test_telefone_com_55_na_frente_acha_o_numero_local():
+    fixo = _um("telefone_fixo", "55 11 3456-7890")  # 12 dígitos
+    assert fixo.anonimizar("ligue 3456-7890") == "ligue [TELEFONE FIXO]"
+    assert fixo.anonimizar("ligue 11 3456-7890") == "ligue [TELEFONE FIXO]"
+    cel = _um("telefone_cel", "55 11 91234-5678")  # 13 dígitos
+    assert cel.anonimizar("zap 91234-5678") == "zap [TELEFONE CEL]"
+    assert cel.anonimizar("zap 11 91234-5678") == "zap [TELEFONE CEL]"
+
+
+def test_nomes_com_exatamente_8_palavras_passam_e_9_nao():
+    from grammateus.nucleo.anonimizador import _formas_das_palavras
+
+    assert len(_formas_das_palavras("a b c d f g h i", "x")) == 8
+    with pytest.raises(ValorInvalido, match="nomes demais"):
+        _formas_das_palavras("a b c d f g h i j", "x")
+
+
+def test_nome_curto_de_4_letras_passa_e_de_3_nao():
+    assert _um("nome_x", "Al+Bo").anonimizar("oi Al Bo") == "oi [NOME X]"  # chave com 4 letras
+    with pytest.raises(ValorInvalido):
+        _um("nome_x", "Al+B")
+
+
+def test_nome_alem_do_completo_acha_cada_nome_com_o_sobrenome():
+    a = _um("nome_x", "Ana Maria+Souza")
+    assert a.anonimizar("Ana Souza") == "[NOME X]"
+    assert a.anonimizar("Maria Souza") == "[NOME X]"
+    assert a.anonimizar("Ana Maria Souza") == "[NOME X]"
+    assert a.anonimizar("Ana sozinha") == "Ana sozinha"  # só o nome não basta
+
+
+def test_valor_de_4_caracteres_de_texto_livre_passa_e_de_3_nao():
+    assert _um("apelido_x", "ABCD").anonimizar("oi abcd") == "oi [APELIDO X]"
+    with pytest.raises(ValorInvalido):
+        _um("apelido_x", "ABC")
+
+
+def test_rotulo_com_mais_de_um_underscore_usa_so_o_primeiro_como_tipo():
+    a = _um("cpf_eduardo_silva", "111.444.777-35")
+    assert a.anonimizar("cpf ***.444.777-** ok") == "cpf [CPF EDUARDO SILVA] ok"  # a máscara só existe para tipo cpf
+    assert a.identificar("111.444.777-35", "cpf") == "cpf_eduardo_silva"
+
+
+def test_endereco_so_com_logradouro_longo_e_aceito():
+    assert _um("endereco_x", "Alameda").anonimizar("moro na alameda") == "moro na [ENDERECO X]"
+
+
+def test_endereco_com_numero_no_comeco_do_nome_da_rua():
+    a = _um("endereco_x", "Rua 7 de Setembro 100")
+    assert a.anonimizar("Rua 7 de Setembro, nº 100") == "[ENDERECO X]"
+    assert a.anonimizar("R. 7 de Setembro 100") == "[ENDERECO X]"
+
+
+def test_endereco_com_numero_depois_do_nome_aceita_n_e_numero():
+    a = _um("endereco_x", "Rua Azul 10")
+    assert a.anonimizar("Rua Azul nº 10") == "[ENDERECO X]"
+    assert a.anonimizar("R. Azul, n 10") == "[ENDERECO X]"
+    assert a.anonimizar("Av Azul numero 10") == "[ENDERECO X]"
+
+
+def test_endereco_que_ja_traz_o_n_antes_do_numero():
+    a = _um("endereco_x", "Rua Azul n 10")
+    assert a.anonimizar("Rua Azul, 10") == "[ENDERECO X]"
+    assert a.anonimizar("Rua Azul nº 10") == "[ENDERECO X]"
+
+
+def test_endereco_com_rua_de_uma_letra_n():
+    assert _um("endereco_x", "Rua N 100").anonimizar("moro na Rua N 100") == "moro na [ENDERECO X]"

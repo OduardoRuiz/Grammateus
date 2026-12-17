@@ -243,3 +243,22 @@ def test_gastos_com_nao_conta_entrada_nem_fatura(sessao):
 def test_gastos_com_consulta_vazia_recusa(sessao, quem):
     with pytest.raises(ConsultaVazia):
         gastos_com(sessao, quem, DEZEMBRO)
+
+
+# ---------- lançamentos de valor zero e padrões ----------
+
+
+def test_lancamento_de_valor_zero_nao_conta_como_gasto_nem_como_entrada(sessao):
+    from grammateus.modulos.financeiro.servicos.consultas import gastos_por_dia
+
+    _lanca(sessao, date(2026, 12, 3), 0, "OUTRA", "LOJA ZERO")
+    _lanca(sessao, date(2026, 12, 4), -1000, "OUTRA", "LOJA BOA")
+    assert gastos_com(sessao, "loja", DEZEMBRO).quantidade == 1  # só a de valor negativo
+    assert [(d.data, d.total_centavos) for d in gastos_por_dia(sessao, DEZEMBRO)] == [(date(2026, 12, 4), 1000)]
+    assert [n.nome for n in maiores_contrapartes(sessao, DEZEMBRO)] == ["LOJA BOA"]
+
+
+def test_maiores_contrapartes_mostra_5_por_padrao(sessao):
+    for i in range(8):
+        _lanca(sessao, date(2026, 12, 2), -1000 - i, "OUTRA", f"LOJA {chr(65 + i)}")
+    assert len(maiores_contrapartes(sessao, DEZEMBRO)) == 5

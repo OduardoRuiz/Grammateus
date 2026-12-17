@@ -197,3 +197,40 @@ def test_zip_sem_planilha_e_recusado():
         z.writestr("outra_coisa.txt", "x")
     with pytest.raises(XlsxInvalido, match="sem planilha"):
         ler_fatura_xlsx(saida.getvalue())
+
+
+def _com_enchimento(conteudo: bytes, total: int) -> bytes:
+    """Acrescenta um arquivo de zeros para o total descompactado ficar EXATAMENTE em 'total' bytes."""
+    with zipfile.ZipFile(io.BytesIO(conteudo)) as zip_:
+        atual = sum(i.file_size for i in zip_.infolist())
+    saida = io.BytesIO(conteudo)
+    with zipfile.ZipFile(saida, "a", zipfile.ZIP_DEFLATED) as zip_:
+        zip_.writestr("enchimento.bin", bytes(total - atual))
+    return saida.getvalue()
+
+
+def test_limite_de_20_mib_descompactados_vale_ate_o_ultimo_byte():
+    base = fatura_exemplo([(46266, "Loja", 1.0)])
+    ler_fatura_xlsx(_com_enchimento(base, 20 * 1024 * 1024))  # exatamente no limite: passa
+    with pytest.raises(XlsxInvalido, match="grande demais"):
+        ler_fatura_xlsx(_com_enchimento(base, 20 * 1024 * 1024 + 1))
+
+
+def test_celula_sem_valor_ou_com_valor_vazio_e_none():
+    from xml.etree import ElementTree
+
+    ns = leitor_xlsx.NS[1:-1]
+    sem_v = ElementTree.fromstring(f'<c xmlns="{ns}" r="A1"/>')
+    v_vazio = ElementTree.fromstring(f'<c xmlns="{ns}" r="A1"><v/></c>')
+    com_v = ElementTree.fromstring(f'<c xmlns="{ns}" r="A1"><v>12</v></c>')
+    assert leitor_xlsx._valor_da_celula(sem_v, []) is None
+    assert leitor_xlsx._valor_da_celula(v_vazio, []) is None
+    assert leitor_xlsx._valor_da_celula(com_v, []) == "12"
+
+
+def test_erro_cita_o_numero_do_primeiro_lancamento():
+    xlsx = montar_xlsx(
+        [{"B": "Cartao X - final 5555"}, {"B": "Data", "C": "Lançamento", "E": "Valor"}, {"B": 46266, "C": "Loja", "E": "abc"}]
+    )
+    with pytest.raises(XlsxInvalido, match="Lançamento 1:"):
+        ler_fatura_xlsx(xlsx)

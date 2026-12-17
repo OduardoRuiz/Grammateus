@@ -121,3 +121,13 @@ def test_da_configuracao_usa_modelo_e_url_do_env():
         _env_file=None, pasta_dados=Path("C:/dados_falsos_agente"), mistral_chave_api="k", mistral_modelo="m1"
     )
     assert ClienteMistral.da_configuracao(config)._modelo == "m1"
+
+
+def test_pedaco_so_conta_se_for_do_tipo_texto():
+    corpo = {"choices": [{"message": {"content": [{"type": "image", "text": "x"}, {"type": "text", "text": "ok"}]}}]}
+    assert interpretar_resposta(corpo).texto == "ok"
+
+
+def test_argumentos_em_dicionario_mantem_acentos():
+    corpo = {"choices": [{"message": {"tool_calls": [{"id": "1", "function": {"name": "f", "arguments": {"nome": "ação"}}}]}}]}
+    assert interpretar_resposta(corpo).chamadas[0].argumentos == '{"nome": "ação"}'

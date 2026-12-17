@@ -195,3 +195,51 @@ def test_reclassificar_muda_o_painel():
     depois = cliente.get("/api/mes").json()
     assert depois["categorias"] != antes["categorias"]
     assert any(c["categoria"] == "saúde" for c in depois["categorias"]["categorias"])
+
+
+# ---------- limites exatos da validação (números escritos por extenso) ----------
+
+
+def test_pergunta_aceita_de_1_a_2000_caracteres():
+    cliente, _ = _montar(LLMFalso([texto("a"), texto("b")]))
+    assert cliente.post("/api/chat", json={"pergunta": "a"}).status_code == 200
+    assert cliente.post("/api/chat", json={"pergunta": "a" * 2000}).status_code == 200
+
+
+def test_historico_aceita_ate_20_mensagens_de_2000_caracteres():
+    cliente, _ = _montar(LLMFalso([texto("a")]))
+    historico = [{"papel": "usuario", "texto": "x" * 2000}] * 20
+    assert cliente.post("/api/chat", json={"pergunta": "oi", "historico": historico}).status_code == 200
+    assert cliente.post("/api/chat", json={"pergunta": "oi", "historico": historico + historico[:1]}).status_code == 422
+    assert cliente.post("/api/chat", json={"pergunta": "oi", "historico": [{"papel": "usuario", "texto": "x" * 2001}]}).status_code == 422
+
+
+def test_token_aceita_de_10_a_64_caracteres():
+    cliente, _ = _montar(LLMFalso([]))
+    for tamanho, esperado in [(9, 422), (10, 200), (64, 200), (65, 422)]:
+        assert cliente.post("/api/chat/cancelar", json={"token": "t" * tamanho}).status_code == esperado
+
+
+def test_reclassificar_limites_de_nome_e_categoria():
+    cliente, _ = _montar()
+    base = {"categoria": "lazer e jogos", "confirmado": True}
+    assert cliente.post("/api/reclassificar", json={**base, "nome": ""}).status_code == 422
+    assert cliente.post("/api/reclassificar", json={**base, "nome": "n" * 121}).status_code == 422
+    assert cliente.post("/api/reclassificar", json={**base, "nome": "n" * 120}).status_code == 404  # válido, mas não existe
+    assert cliente.post("/api/reclassificar", json={**base, "nome": "n"}).status_code == 404
+    assert cliente.post("/api/reclassificar", json={"nome": "n", "categoria": "", "confirmado": True}).status_code == 422
+    assert cliente.post("/api/reclassificar", json={"nome": "n", "categoria": "c" * 61, "confirmado": True}).status_code == 422
+    assert cliente.post("/api/reclassificar", json={"nome": "n", "categoria": "c" * 60, "confirmado": True}).status_code == 422  # fora da lista
+
+
+def test_vazamento_na_anonimizacao_responde_422_sem_enviar():
+    from grammateus.nucleo.anonimizador import VazamentoDetectado
+
+    class Sempre(Anonimizador):
+        def verificar_sem_vazamento(self, texto_):
+            raise VazamentoDetectado("falhou")
+
+    llm = LLMFalso([])
+    cliente, _ = _montar(llm, Sempre({"CPF_EDUARDO": "111.444.777-35"}))
+    r = cliente.post("/api/chat", json={"pergunta": "qualquer"})
+    assert r.status_code == 422 and "anonimização" in r.json()["erro"] and llm.recebidas == []
