@@ -77,3 +77,30 @@ def pdf_simples(linhas: list[str]) -> bytes:
         saida += f"{p:010d} 00000 n \n".encode()
     saida += f"trailer\n<< /Size {len(objetos) + 1} /Root 1 0 R >>\nstartxref\n{inicio_xref}\n%%EOF".encode()
     return saida
+
+
+def pdf_com_paginas(n: int, texto: str = "Pagina") -> bytes:
+    """PDF mínimo com 'n' páginas, cada uma com uma linha de texto."""
+    objetos = ["<< /Type /Catalog /Pages 2 0 R >>"]
+    filhos = " ".join(f"{3 + 2 * i} 0 R" for i in range(n))
+    objetos.append(f"<< /Type /Pages /Kids [{filhos}] /Count {n} >>")
+    fonte = 3 + 2 * n
+    for i in range(n):
+        fluxo = f"BT /F1 12 Tf 50 750 Td ({texto} {i}) Tj ET"
+        objetos.append(
+            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents {4 + 2 * i} 0 R "
+            f"/Resources << /Font << /F1 {fonte} 0 R >> >> >>"
+        )
+        objetos.append(f"<< /Length {len(fluxo)} >>\nstream\n{fluxo}\nendstream")
+    objetos.append("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+    saida = b"%PDF-1.4\n"
+    posicoes = []
+    for i, corpo in enumerate(objetos, start=1):
+        posicoes.append(len(saida))
+        saida += f"{i} 0 obj\n{corpo}\nendobj\n".encode("latin-1")
+    inicio_xref = len(saida)
+    saida += f"xref\n0 {len(objetos) + 1}\n0000000000 65535 f \n".encode()
+    for pos in posicoes:
+        saida += f"{pos:010d} 00000 n \n".encode()
+    saida += f"trailer\n<< /Size {len(objetos) + 1} /Root 1 0 R >>\nstartxref\n{inicio_xref}\n%%EOF".encode()
+    return saida

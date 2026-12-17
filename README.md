@@ -50,11 +50,12 @@ são anonimizados, por escolha minha, e vão para a API da IA.
 | Consultas de gastos e ferramentas para a IA | pronto |
 | Mentor: limite do mês, gastos fixos, "quanto ainda posso gastar" e projeção | pronto |
 | Mentor: comparação com meses anteriores e gastos acima do normal | pronto |
-| Categorias de despesa (regras e troca manual, com confirmação) | pronto (botão no painel: falta) |
-| Painel somente leitura (mês, mentor, categorias, fixos) | pronto |
-| Agente (tool calling) e chat no painel | planejado |
-| Backup diário criptografado | planejado |
-| Contratos (ficha estruturada e busca por cláusula) | planejado |
+| Categorias de despesa (regras e troca manual, com confirmação) | pronto (botão no painel, com confirmação) |
+| Painel (mês, mentor, categorias, fixos) e aba de chat | pronto |
+| Agente (Mistral, tool calling, travas no código) e chat no painel | pronto (falta implantar na caixa) |
+| Backup criptografado (AES-256-GCM) e restauração | pronto (falta agendar na caixa e levar ao celular) |
+| Contratos: PDF, ficha revisada, carência, cancelamento e busca com cláusula | pronto (falta testar com contrato real) |
+| Telegram (atalho, só respostas agregadas) | pronto (falta o token do bot) |
 
 ## Como preparar (Windows, PowerShell)
 
@@ -108,7 +109,7 @@ Cria `PASTA_DADOS/demo/banco_demo.sqlite` com 12 meses de extrato e fatura de ca
 inventados (os 3 meses mais antigos ficam sem cartão, para exercitar a regra da fatura).
 Use `--refazer` para recriar. O banco real nunca é tocado.
 
-## Painel (só leitura)
+## Painel
 
 ```powershell
 .\.venv\Scripts\python -m scripts.painel --demo     # com os dados inventados
@@ -121,15 +122,60 @@ ritmo do mês contra o limite com projeção, calendário de gastos por dia, ros
 categorias contra a média, maiores gastos, com quem mais gastei e gastos fixos. O ECharts 5.6.0
 (Apache-2.0) fica em `grammateus/painel/estaticos/vendor/`, com a licença e o hash em `LEIAME.txt`. Escuta **só** em 127.0.0.1 (não existe opção para a rede da casa): para o
 celular use `tailscale serve` e ponha o nome do aparelho em `PAINEL_HOSTS` no `.env`.
-Não carrega nada de fora (sem CDN) e não tem nenhuma rota que grave.
+Não carrega nada de fora (sem CDN).
+
+## Chat
+
+A aba **Chat** do painel só aparece ligada se `MISTRAL_CHAVE_API` estiver no `.env` (e, fora da
+demonstração, se houver valores `ANON__` para anonimizar as perguntas). A IA nunca faz conta:
+chama ferramentas, e o código confere que todo valor em reais da resposta veio de uma ferramenta,
+que ela não diz ter consultado ou gravado sem ter feito, e que "hoje" vem do sistema. Ferramentas
+que gravam viram um pedido com botões Confirmar/Cancelar (uso único, vence em 10 minutos).
+O histórico enviado é limitado e nunca leva resultados de ferramentas.
+
+## Contratos
+
+```powershell
+.\.venv\Scripts\python -m scripts.importar_contrato plano.pdf plano_saude "plano de saúde"
+.\.venv\Scripts\python -m scripts.revisar_contrato plano_saude            # mostra a ficha
+.\.venv\Scripts\python -m scripts.revisar_contrato plano_saude --aprovar  # só depois de conferir
+```
+
+O arquivo (PDF, Markdown ou texto) fica em `PASTA_DADOS/entrada`. O texto é anonimizado antes de ir
+para a IA (que extrai a ficha) e para o banco. A ficha nasce **não revisada**: sem a sua aprovação,
+nenhum cálculo (`carencia_cumprida`, `custo_cancelamento`) roda. A busca em texto
+(`buscar_no_contrato`) devolve trechos com a cláusula e a ressalva de que não substitui o contrato.
+PDF escaneado (sem texto) não é lido.
+
+## Backup
+
+```powershell
+.\.venv\Scripts\python -m scripts.backup                                   # cria e guarda os 5 últimos
+.\.venv\Scripts\python -m scripts.backup --restaurar ARQUIVO PASTA_DESTINO  # pede a senha na tela
+```
+
+Precisa de `BACKUP_SENHA` (12+ caracteres) e `BACKUP_DESTINO` no `.env`. O pacote (cópia consistente
+do banco + `.env`) sai criptografado (AES-256-GCM, chave por scrypt); nada em texto aberto chega à pasta
+de destino. A restauração nunca sobrescreve. Guarde a senha fora da caixa.
+
+## Telegram
+
+```powershell
+.\.venv\Scripts\python -m scripts.telegram
+```
+
+Só responde ao seu id (`TELEGRAM_USUARIO`), em conversa privada, e só com ferramentas agregadas
+(totais e comparações). Como o Telegram não tem criptografia ponta a ponta, não existe ferramenta
+que liste lançamentos nesse canal.
 
 ## Organização
 
-- `grammateus/nucleo/`: configuração, banco e anonimizador (depois: interface do LLM e chat).
-- `grammateus/painel/`: o painel web (FastAPI + HTML/JS puro), só leitura.
-- `grammateus/modulos/financeiro/`: tabelas, esquemas e serviços de extratos. Cada módulo
-  novo (contratos...) é uma pasta nova, sem mexer nos outros.
+- `grammateus/nucleo/`: configuração, banco, anonimizador, interface do LLM (Mistral), embeddings, chat e backup.
+- `grammateus/painel/`: o painel web (FastAPI + HTML/JS puro). Só duas rotas gravam, ambas com confirmação.
+- `grammateus/modulos/financeiro/` e `grammateus/modulos/contratos/`: tabelas, esquemas, serviços e ferramentas.
+  Cada módulo novo é uma pasta nova, sem mexer nos outros.
+- `grammateus/canais/`: canais extras (Telegram).
 - `scripts/`: comandos (importar OFX, importar fatura do cartão, banco de demonstração, geradores de arquivos falsos).
 - `tests/`: testes automáticos.
 
-Pilha: Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2 + SQLite, pytest.
+Pilha: Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2 + SQLite, httpx, cryptography, pypdf, pytest.
