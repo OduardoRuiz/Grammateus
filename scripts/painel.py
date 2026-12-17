@@ -5,6 +5,9 @@ Uso (PowerShell, na pasta do projeto):
     .\\.venv\\Scripts\\python -m scripts.painel            # com o banco real
     .\\.venv\\Scripts\\python -m scripts.painel --porta 8010
 
+O chat só aparece se MISTRAL_CHAVE_API estiver no .env (e, fora da demonstração, se houver
+valores ANON__ para anonimizar as perguntas). As conversas de teste usam sempre dados falsos.
+
 Escuta SÓ em 127.0.0.1: para abrir pelo celular use o `tailscale serve` (e ponha o nome
 do aparelho em PAINEL_HOSTS no .env). Nunca túnel público nem porta aberta no roteador.
 """
@@ -15,8 +18,13 @@ from decimal import Decimal
 import uvicorn
 from fastapi import FastAPI
 
+from grammateus.modulos.financeiro.ferramentas import registrar_ferramentas
+from grammateus.nucleo.anonimizador import Anonimizador
 from grammateus.nucleo.banco import criar_fabrica_sessao, criar_motor
 from grammateus.nucleo.config import Configuracao, ConfiguracaoInvalida, carregar_configuracao
+from grammateus.nucleo.chat import Chat
+from grammateus.nucleo.ferramentas import RegistroFerramentas
+from grammateus.nucleo.llm import ClienteLLM, ClienteMistral, LLMNaoConfigurado
 from grammateus.painel.app import criar_app
 
 ENDERECO = "127.0.0.1"  # fixo de propósito: não existe opção para escutar na rede da casa
@@ -48,8 +56,25 @@ def _ler_argumentos(argumentos: list[str]) -> tuple[bool, int]:
     return demo, porta
 
 
-def preparar(argumentos: list[str], config: Configuracao | None = None) -> tuple[FastAPI, int]:
-    """Monta o painel sem subir o servidor. Devolve (aplicação, porta)."""
+def montar_chat(config: Configuracao, demo: bool, llm: ClienteLLM | None = None) -> tuple[Chat | None, str | None]:
+    """Cria o chat, ou explica em uma frase por que ele não está disponível."""
+    if llm is None:
+        try:
+            llm = ClienteMistral.da_configuracao(config)
+        except LLMNaoConfigurado:
+            return None, "Chat desligado: falta definir MISTRAL_CHAVE_API no .env."
+    anonimizador = Anonimizador(config.anon) if config.anon else None
+    if anonimizador is None and not demo:
+        return None, "Chat desligado: defina os valores ANON__ no .env para anonimizar as perguntas."
+    registro = RegistroFerramentas()
+    registrar_ferramentas(registro)
+    return Chat(llm, registro, anonimizador), None
+
+
+def preparar(
+    argumentos: list[str], config: Configuracao | None = None, llm: ClienteLLM | None = None
+) -> tuple[FastAPI, int]:
+    """Monta o painel sem subir o servidor. Devolve (aplicação, porta). 'llm' é para os testes."""
     demo, porta = _ler_argumentos(argumentos)
     config = config or carregar_configuracao()
     caminho = config.pasta_dados / "demo" / "banco_demo.sqlite" if demo else config.caminho_banco
@@ -58,7 +83,10 @@ def preparar(argumentos: list[str], config: Configuracao | None = None) -> tuple
         raise BancoNaoEncontrado("Banco não encontrado." + dica)
     if demo and config.limite_mensal is None:
         config = config.model_copy(update={"limite_mensal": LIMITE_DA_DEMO})
-    return criar_app(config, criar_fabrica_sessao(criar_motor(caminho))), porta
+    chat, aviso = montar_chat(config, demo, llm)
+    if aviso:
+        print(aviso)
+    return criar_app(config, criar_fabrica_sessao(criar_motor(caminho)), chat=chat), porta
 
 
 def main(argumentos: list[str], config: Configuracao | None = None) -> int:

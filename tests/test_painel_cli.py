@@ -165,3 +165,35 @@ def test_painel_sem_pasta_dados_diz_o_que_falta(monkeypatch, capsys, tmp_path):
     monkeypatch.setitem(Configuracao.model_config, "env_file", tmp_path / ".env")
     assert main(["--demo"]) == 1
     assert "falta definir PASTA_DADOS no .env" in capsys.readouterr().out
+
+
+def test_demo_sem_chave_sobe_sem_chat_e_avisa(com_demo, capsys):
+    app, _ = preparar(["--demo"], com_demo)
+    assert "falta definir MISTRAL_CHAVE_API" in capsys.readouterr().out
+    cliente = TestClient(app, base_url="http://localhost")
+    assert cliente.get("/api/chat/status").json() == {"disponivel": False}
+
+
+def test_demo_com_chave_liga_o_chat(com_demo):
+    from tests.llm_falso import LLMFalso
+
+    app, _ = preparar(["--demo"], com_demo, llm=LLMFalso([]))
+    assert TestClient(app, base_url="http://localhost").get("/api/chat/status").json() == {"disponivel": True}
+
+
+def test_banco_real_sem_valores_anon_nao_liga_o_chat(config, capsys):
+    from tests.llm_falso import LLMFalso
+
+    _banco(config.caminho_banco)
+    app, _ = preparar([], config, llm=LLMFalso([]))
+    assert "defina os valores ANON__" in capsys.readouterr().out
+    assert TestClient(app, base_url="http://localhost").get("/api/chat/status").json() == {"disponivel": False}
+
+
+def test_banco_real_com_anon_liga_o_chat(config):
+    from tests.llm_falso import LLMFalso
+
+    _banco(config.caminho_banco)
+    config = config.model_copy(update={"anon": {"CPF_EDUARDO": "111.444.777-35"}})
+    app, _ = preparar([], config, llm=LLMFalso([]))
+    assert TestClient(app, base_url="http://localhost").get("/api/chat/status").json() == {"disponivel": True}

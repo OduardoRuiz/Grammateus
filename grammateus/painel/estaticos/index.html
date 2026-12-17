@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/estaticos/painel.css">
   <script src="/estaticos/vendor/echarts.min.js" defer></script>
   <script src="/estaticos/painel.js" defer></script>
+  <script src="/estaticos/chat.js" defer></script>
 </head>
 <body>
   <header class="topo">
@@ -20,7 +21,11 @@
         <p>Suas finanças, só suas</p>
       </div>
     </div>
-    <nav class="mes" aria-label="Mês">
+    <nav class="abas" aria-label="Seções">
+      <button id="aba-painel" type="button" class="ativa" aria-pressed="true">Painel</button>
+      <button id="aba-chat" type="button" aria-pressed="false">Chat</button>
+    </nav>
+    <nav class="mes" id="navegacao-mes" aria-label="Mês">
       <button id="mes-anterior" type="button" aria-label="Mês anterior">‹</button>
       <select id="mes-escolhido" aria-label="Escolher mês"></select>
       <button id="mes-seguinte" type="button" aria-label="Próximo mês">›</button>
@@ -29,9 +34,17 @@
   <main id="conteudo" aria-live="polite">
     <p class="aviso">Carregando…</p>
   </main>
+  <section id="chat" class="chat" hidden aria-label="Chat com o agente">
+    <div id="chat-conversa" class="conversa" aria-live="polite"></div>
+    <div id="chat-pendente" class="pendente" hidden></div>
+    <form id="chat-form" class="envio" autocomplete="off">
+      <input id="chat-pergunta" type="text" maxlength="2000" placeholder="Pergunte sobre seus gastos…" aria-label="Pergunta">
+      <button id="chat-enviar" type="submit">Enviar</button>
+    </form>
+  </section>
   <footer class="rodape">
-    Painel só de leitura. As categorias são automáticas e podem errar. Apoio ao controle de gastos,
-    não é aconselhamento financeiro.
+    As categorias são automáticas e podem errar. Apoio ao controle de gastos,
+    não é aconselhamento financeiro. A IA pode errar: confira os números no painel.
   </footer>
 </body>
 </html>
