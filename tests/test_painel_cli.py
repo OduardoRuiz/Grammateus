@@ -158,3 +158,10 @@ def test_main_erro_inesperado_sem_detalhes(com_demo, servidor_falso, monkeypatch
     saida = capsys.readouterr().out
     assert "RuntimeError" in saida and "111.444" not in saida
     assert servidor_falso == {}
+
+
+def test_painel_sem_pasta_dados_diz_o_que_falta(monkeypatch, capsys, tmp_path):
+    monkeypatch.delenv("PASTA_DADOS", raising=False)
+    monkeypatch.setitem(Configuracao.model_config, "env_file", tmp_path / ".env")
+    assert main(["--demo"]) == 1
+    assert "falta definir PASTA_DADOS no .env" in capsys.readouterr().out

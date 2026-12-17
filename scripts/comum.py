@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from grammateus.modulos.financeiro.servicos.importacao import ResultadoImportacao
 from grammateus.nucleo.anonimizador import Anonimizador
 from grammateus.nucleo.banco import criar_fabrica_sessao, criar_motor, criar_tabelas
-from grammateus.nucleo.config import Configuracao
+from grammateus.nucleo.config import Configuracao, ConfiguracaoInvalida, carregar_configuracao
 
 Importador = Callable[[Session, Anonimizador, bytes, date], ResultadoImportacao]
 
@@ -46,7 +46,7 @@ def executar(
         return 2
     sessao = None
     try:
-        config = config or Configuracao()
+        config = config or carregar_configuracao()
         caminho = resolver_arquivo(config.pasta_entrada, argumentos[0])
         anonimizador = Anonimizador(config.anon)
         motor = criar_motor(config.caminho_banco)
@@ -54,7 +54,7 @@ def executar(
         sessao = criar_fabrica_sessao(motor)()
         resultado = importar(sessao, anonimizador, caminho.read_bytes(), hoje or date.today())
         sessao.commit()
-    except (*erros_conhecidos, ArquivoDeEntradaInvalido) as erro:
+    except (*erros_conhecidos, ArquivoDeEntradaInvalido, ConfiguracaoInvalida) as erro:
         print(f"Não importei nada: {erro}")
         return 1
     except Exception as erro:  # noqa: BLE001 - qualquer outro erro: sem detalhes (privacidade)

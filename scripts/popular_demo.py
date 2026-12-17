@@ -22,7 +22,7 @@ from grammateus.modulos.financeiro.servicos.importacao import importar_ofx
 from grammateus.modulos.financeiro.servicos.importacao_cartao import importar_fatura
 from grammateus.nucleo.anonimizador import Anonimizador
 from grammateus.nucleo.banco import criar_fabrica_sessao, criar_motor, criar_tabelas
-from grammateus.nucleo.config import Configuracao
+from grammateus.nucleo.config import Configuracao, ConfiguracaoInvalida, carregar_configuracao
 from scripts.dados_falsos import fatura_exemplo, montar_ofx, serial_excel
 
 MESES_COMPLETOS = 12
@@ -161,7 +161,7 @@ def main(argumentos: list[str], config: Configuracao | None = None, hoje: date |
         return 2
     sessao = motor = None
     try:
-        config = config or Configuracao()
+        config = config or carregar_configuracao()
         caminho = config.pasta_dados / "demo" / "banco_demo.sqlite"
         if caminho.exists():
             if not argumentos:
@@ -174,6 +174,9 @@ def main(argumentos: list[str], config: Configuracao | None = None, hoje: date |
         sessao = criar_fabrica_sessao(motor)()
         resultado = popular(sessao, hoje or date.today())
         sessao.commit()
+    except ConfiguracaoInvalida as erro:
+        print(f"Não criei nada: {erro}")
+        return 1
     except Exception as erro:  # noqa: BLE001 - sem detalhes na tela (privacidade)
         print(f"Não criei nada: erro inesperado ({type(erro).__name__}). Detalhes omitidos.")
         return 1
