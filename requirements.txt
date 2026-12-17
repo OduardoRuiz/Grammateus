@@ -5,3 +5,5 @@ pydantic-settings==2.16.4
 sqlalchemy==2.1.10
 pytest==9.2.0
 httpx==0.29.0
+cryptography==51.0.1  # backup criptografado (tem wheel armv7: manylinux_2_31_armv7l)
+pypdf==7.4.0  # PDF dos contratos (Python puro)

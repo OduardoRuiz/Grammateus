@@ -142,3 +142,24 @@ def test_carregar_configuracao_valor_invalido_nao_repete_o_valor(monkeypatch, tm
     with pytest.raises(modulo.ConfiguracaoInvalida) as e:
         modulo.carregar_configuracao()
     assert "LIMITE_MENSAL" in str(e.value) and "segredo" not in str(e.value)
+
+
+def test_campos_novos_vazios_sao_nao_definidos():
+    c = Configuracao(_env_file=None, pasta_dados=PASTA_FORA, backup_senha="", backup_destino=" ", telegram_token="", telegram_usuario="")
+    assert (c.backup_senha, c.backup_destino, c.telegram_token, c.telegram_usuario) == (None, None, None, None)
+    assert c.mistral_modelo_embeddings == "mistral-embed"
+
+
+def test_campos_novos_preenchidos():
+    c = Configuracao(
+        _env_file=None, pasta_dados=PASTA_FORA, backup_senha="s" * 12, backup_destino="C:/bk",
+        telegram_token="1:abc", telegram_usuario="42", mistral_modelo_embeddings="outro",
+    )  # fmt: skip
+    assert c.backup_senha.get_secret_value() == "s" * 12 and c.backup_destino == Path("C:/bk")
+    assert c.telegram_token.get_secret_value() == "1:abc" and c.telegram_usuario == 42
+    assert c.mistral_modelo_embeddings == "outro"
+
+
+def test_segredos_novos_nao_aparecem_na_representacao():
+    c = Configuracao(_env_file=None, pasta_dados=PASTA_FORA, backup_senha="senha-super-secreta", telegram_token="1:token-secreto")
+    assert "secret" not in repr(c) and "secreta" not in repr(c) and "secreto" not in repr(c)

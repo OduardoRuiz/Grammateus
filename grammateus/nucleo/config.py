@@ -31,11 +31,26 @@ class Configuracao(BaseSettings):
     mistral_chave_api: SecretStr | None = None
     mistral_modelo: str = "mistral-small-latest"
     mistral_url_base: str = "https://api.mistral.ai/v1"
+    mistral_modelo_embeddings: str = "mistral-embed"
+    # Backup criptografado: senha (12+ caracteres) e a pasta de destino (vazios = não configurado).
+    backup_senha: SecretStr | None = None
+    backup_destino: Path | None = None
+    # Telegram (atalho): token do bot e o SEU id numérico (só ele é atendido).
+    telegram_token: SecretStr | None = None
+    telegram_usuario: int | None = None
     # Limite de gastos do mês, em reais (ex.: 4500 ou 4500,50). Vazio = não definido.
     limite_mensal: Decimal | None = None
     # Nomes pelos quais o painel aceita ser chamado, além de localhost (ex.: o nome do
     # Tailscale), separados por vírgula. Protege contra páginas de terceiros no navegador.
     painel_hosts: str = ""
+
+    @field_validator("backup_senha", "backup_destino", "telegram_token", "telegram_usuario", mode="before")
+    @classmethod
+    def _vazio_vira_nao_definido(cls, valor: Any) -> Any:
+        """Uma linha 'CHAVE=' vazia no .env quer dizer 'não definido'."""
+        if isinstance(valor, str) and not valor.strip():
+            return None
+        return valor
 
     @field_validator("limite_mensal", mode="before")
     @classmethod
