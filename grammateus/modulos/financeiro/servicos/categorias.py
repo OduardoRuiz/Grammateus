@@ -18,6 +18,7 @@ from grammateus.modulos.financeiro.servicos.consultas import (
     no_periodo,
     palavras_normalizadas,
 )
+from grammateus.nucleo.erros import ErroDeNegocio
 
 SEM_CATEGORIA = "sem categoria"
 CATEGORIAS = (
@@ -56,11 +57,11 @@ REGRAS: tuple[tuple[str, frozenset[str]], ...] = (
 )  # fmt: skip
 
 
-class CategoriaInvalida(Exception):
+class CategoriaInvalida(ErroDeNegocio):
     """A categoria pedida não está na lista fechada."""
 
 
-class NomeNaoEncontrado(Exception):
+class NomeNaoEncontrado(ErroDeNegocio):
     """Nenhum lançamento tem esse nome."""
 
 

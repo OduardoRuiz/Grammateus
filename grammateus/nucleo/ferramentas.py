@@ -12,16 +12,18 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
+from grammateus.nucleo.erros import ErroDeNegocio
+
 
 class FerramentaDuplicada(Exception):
     """Já existe uma ferramenta registrada com este nome."""
 
 
-class FerramentaDesconhecida(Exception):
+class FerramentaDesconhecida(ErroDeNegocio):
     """A IA pediu uma ferramenta que não existe."""
 
 
-class ArgumentosInvalidos(Exception):
+class ArgumentosInvalidos(ErroDeNegocio):
     """Os argumentos que a IA mandou não passaram na validação."""
 
 

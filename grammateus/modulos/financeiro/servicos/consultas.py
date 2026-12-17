@@ -23,21 +23,22 @@ from grammateus.modulos.financeiro.esquemas import (
 )
 from grammateus.modulos.financeiro.modelos import TIPO_CARTAO, Conta, Transacao
 from grammateus.modulos.financeiro.servicos.memo import OPERACAO_ESTORNO_CARTAO
+from grammateus.nucleo.erros import ErroDeNegocio
 
 OPERACAO_FATURA = "FATURA PAGA"
 LIMITE_MAXIMO = 50
 NOMES_NA_RESPOSTA = 10
 
 
-class PeriodoInvalido(Exception):
+class PeriodoInvalido(ErroDeNegocio):
     """Ano ou mês fora do que existe."""
 
 
-class LimiteInvalido(Exception):
+class LimiteInvalido(ErroDeNegocio):
     """O limite de itens pedido está fora de 1 a LIMITE_MAXIMO."""
 
 
-class ConsultaVazia(Exception):
+class ConsultaVazia(ErroDeNegocio):
     """O nome procurado não tem nenhuma letra ou número."""
 
 
