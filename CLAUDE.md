@@ -61,6 +61,8 @@ inevitável. Decisões já tomadas:
    - Dados de TERCEIROS (nomes em PIX, estabelecimentos) NÃO são anonimizados,
      por decisão minha: quero saber com quem gastei várias vezes. Registrar como
      pendência/risco conhecido: esses nomes vão para a API.
+     EXCEÇÃO (decidida em 18/12/2026): as pessoas da casa que o dono ESCOLHER são anonimizadas, cadastrando
+     cada uma no `.env` (ex.: `ANON__NOME_MAE=Maria+Souza`; marcador `[NOME MAE]`). Já funciona hoje, sem código novo.
 3. **Os originais** (PDF, CSV) ficam fora do repositório e no .gitignore.
    Só entram numa pasta de entrada (`PASTA_DADOS/entrada/`), que é a única que o
    anonimizador lê. Depois de importar e de EU revisar a ficha e o texto
@@ -245,7 +247,7 @@ Próximos passos, todos do dono ou que exigem o dono:
    `/cancelar`, `/feito` e "me lembre de X às 17h". (b) Linguagem livre pela IA: ferramentas
    `criar_lembrete`, `cancelar_lembrete` (gravam: só rodam após o "sim" do dono no Telegram) e
    `listar_lembretes`; a IA manda texto/data/hora ou `em_minutos` (nunca id nem "agora"). Texto anonimizado;
-   horário local da máquina; aviso atrasado sai uma vez quando o bot volta. Só o Telegram tem essas
+   fuso configurável por `FUSO_HORARIO` (padrão America/Sao_Paulo; dependência `tzdata`); aviso atrasado sai uma vez quando o bot volta. Só o Telegram tem essas
    ferramentas (o chat do painel não). Fica para depois: fuso configurável, painel para editar lembretes.
 
 9. A FAZER (definido com o dono em 18/12/2026, ainda NÃO implementado): o painel vira o centro de controle
@@ -350,12 +352,27 @@ Próximos passos, todos do dono ou que exigem o dono:
      A DEFINIR: o que conta como "parecido" (mesmo nome normalizado? palavra-chave?).
    - Continua valendo: o código calcula, a IA explica; sem recomendação de investimento.
 
+14. A FAZER na implantação na caixa (definido com o dono em 18/12/2026): o backup diário (etapa 7) vai
+   para o celular LG. O celular LG também roda o "vigia" do dono: ele avisa quando o bot parar e quando o
+   relógio da caixa dessincronizar. As informações do vigia estão na pasta de documentação das caixas
+   (`{{DOC_CAIXAS}}`, em `chave_claude.md`): LER antes de integrar. A DEFINIR depois de ler: como o bot
+   mostra que está vivo (arquivo de batimento ou endereço de checagem que o vigia consulta), como o vigia
+   mede o desvio do relógio, e como o pacote de backup chega ao celular (o destino já é `BACKUP_DESTINO`;
+   a sincronização é do dono). Serviço do bot no systemd com reinício automático e `MemoryMax`.
+   Não conectar na caixa sem o dono pedir.
+
 ## Ainda em aberto (me pergunte quando chegar a hora)
 - Quais bancos exportam OFX/CSV e com que colunas.
 - Quais tipos de contrato vou ingerir primeiro.
 - Categorias de despesa.
 - Criptografia na caixa (partição de dados com senha?) e se a caixa precisa
-  dos valores reais do .env para anonimizar as perguntas do chat.
+  dos valores reais do .env para anonimizar as perguntas do chat. O dono quer isso anotado, mas
+  PRECISA DE ESTUDO antes de decidir. Pontos a estudar: LUKS na partição de dados; a caixa volta sozinha
+  depois de queda de energia, e disco com senha exigiria desbloqueio a cada boot (remoto, via SSH/Tailscale, ou
+  chave guardada em outro lugar), o que briga com "sobe sozinho"; custo de CPU em armv7; e o que o backup já
+  protege (ele sai criptografado). Não implementar sem decisão.
+- Custo da Mistral: o dono carrega US$ 10 de crédito; se acabar, a API para até o mês seguinte/recarga. O teto
+  é o crédito (não há limite no código). Se virar problema, sugerir contador de chamadas por dia.
 - Tailscale na caixa 3 (armv7): conferir suporte antes da etapa 6.
 - Modelo de embeddings do RAG: padrão `mistral-embed` (vai para a API; ZDR cobre embeddings).
 
