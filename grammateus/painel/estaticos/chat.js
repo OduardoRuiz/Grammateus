@@ -82,20 +82,10 @@ async function perguntar(evento) {
   }
 }
 
-function mostrarAba(chat) {
-  $("conteudo").hidden = chat;
-  $("chat").hidden = !chat;
-  $("navegacao-mes").hidden = chat;
-  [["aba-painel", !chat], ["aba-chat", chat]].forEach(([id, ativa]) => {
-    $(id).classList.toggle("ativa", ativa);
-    $(id).setAttribute("aria-pressed", String(ativa));
-  });
-  if (chat) $("chat-pergunta").focus();
-}
-
 async function iniciarChat() {
-  $("aba-painel").addEventListener("click", () => mostrarAba(false));
-  $("aba-chat").addEventListener("click", () => mostrarAba(true));
+  document.addEventListener("aba:mostrada", (e) => {
+    if (e.detail === "chat") $("chat-pergunta").focus();
+  });
   $("chat-form").addEventListener("submit", perguntar);
   try {
     conversa.disponivel = (await (await fetch("/api/chat/status")).json()).disponivel === true;
