@@ -11,6 +11,7 @@
   <script src="/estaticos/vendor/echarts.min.js" defer></script>
   <script src="/estaticos/painel.js" defer></script>
   <script src="/estaticos/chat.js" defer></script>
+  <script src="/estaticos/abas.js" defer></script>
 </head>
 <body>
   <header class="topo">
@@ -18,12 +19,15 @@
       <img src="/estaticos/logo.svg" alt="" width="36" height="36">
       <div>
         <h1>Grammateus</h1>
-        <p>Suas finanças, só suas</p>
+        <p>Seu centro de controle, só seu</p>
       </div>
     </div>
-    <nav class="abas" aria-label="Seções">
-      <button id="aba-painel" type="button" class="ativa" aria-pressed="true">Painel</button>
-      <button id="aba-chat" type="button" aria-pressed="false">Chat</button>
+    <nav class="abas" aria-label="Módulos">
+      <button type="button" data-aba="financas" class="ativa" aria-pressed="true">Finanças</button>
+      <button type="button" data-aba="chat" aria-pressed="false">Chat</button>
+      <button type="button" data-aba="tarefas" aria-pressed="false">Tarefas</button>
+      <button type="button" data-aba="contratos" aria-pressed="false">Contratos</button>
+      <button type="button" data-aba="ajustes" aria-pressed="false">Ajustes</button>
       <button id="sair" class="sair" type="button" hidden>Sair</button>
     </nav>
     <nav class="mes" id="navegacao-mes" aria-label="Mês">
@@ -32,16 +36,25 @@
       <button id="mes-seguinte" type="button" aria-label="Próximo mês">›</button>
     </nav>
   </header>
-  <main id="conteudo" aria-live="polite">
+  <main id="conteudo" data-secao="financas" aria-live="polite">
     <p class="aviso">Carregando…</p>
   </main>
-  <section id="chat" class="chat" hidden aria-label="Chat com o agente">
+  <section id="chat" class="chat" data-secao="chat" hidden aria-label="Chat com o agente">
     <div id="chat-conversa" class="conversa" aria-live="polite"></div>
     <div id="chat-pendente" class="pendente" hidden></div>
     <form id="chat-form" class="envio" autocomplete="off">
       <input id="chat-pergunta" type="text" maxlength="2000" placeholder="Pergunte sobre seus gastos…" aria-label="Pergunta">
       <button id="chat-enviar" type="submit">Enviar</button>
     </form>
+  </section>
+  <section id="tarefas" class="modulo" data-secao="tarefas" hidden aria-label="Tarefas e lembretes">
+    <p class="aviso">Em construção: aqui ficam as tarefas e os lembretes.</p>
+  </section>
+  <section id="contratos" class="modulo" data-secao="contratos" hidden aria-label="Contratos">
+    <p class="aviso">Em construção: aqui ficam os contratos.</p>
+  </section>
+  <section id="ajustes" class="modulo" data-secao="ajustes" hidden aria-label="Ajustes">
+    <p class="aviso">Em construção: aqui ficam os ajustes (limite do mês, categorias e fixos).</p>
   </section>
   <footer class="rodape">
     As categorias são automáticas e podem errar. Apoio ao controle de gastos,

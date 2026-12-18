@@ -173,7 +173,10 @@ main {
 .rodape { max-width: 1040px; margin: 0 auto; padding: 8px 20px 36px; color: var(--suave); font-size: .8rem; }
 
 /* abas */
-.abas { display: flex; gap: 6px; }
+.abas { display: flex; gap: 6px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.abas button { white-space: nowrap; }
+.modulo { max-width: 1040px; margin: 0 auto; padding: 20px; display: grid; gap: 14px; }
+.modulo[hidden] { display: none; }
 .abas button, .chat button, .categoria button, .categoria select {
   min-height: 38px; padding: 0 16px; border: 1px solid var(--borda); border-radius: 999px;
   background: var(--cartao); color: var(--texto); font: inherit; font-weight: 600; cursor: pointer;
