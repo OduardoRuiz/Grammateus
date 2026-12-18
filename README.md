@@ -168,6 +168,11 @@ Só responde ao seu id (`TELEGRAM_USUARIO`), em conversa privada, e só com ferr
 (totais e comparações). Como o Telegram não tem criptografia ponta a ponta, não existe ferramenta
 que liste lançamentos nesse canal.
 
+### Contratos no Telegram
+
+Só `carencia_cumprida` e `custo_cancelamento` (e `listar_contratos`, para achar o apelido): devolvem datas e valores
+calculados pelo código, só com ficha revisada. A busca no texto e a ficha completa continuam só no painel.
+
 ### Lembretes e rotinas (pelo Telegram)
 
 O bot também avisa no horário. Os comandos são lidos pelo código, sem IA (nada disso vai para a Mistral):

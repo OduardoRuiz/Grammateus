@@ -18,6 +18,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
 from sqlalchemy.orm import sessionmaker
 
+from grammateus.modulos.contratos.ferramentas import FERRAMENTAS as FERRAMENTAS_CONTRATOS
 from grammateus.modulos.financeiro.ferramentas import FERRAMENTAS
 from grammateus.modulos.lembretes.ferramentas import registrar_ferramentas as registrar_lembretes
 from grammateus.modulos.lembretes.servicos import agenda, comandos
@@ -33,9 +34,11 @@ registro_de_log = logging.getLogger(__name__)
 FERRAMENTAS_AGREGADAS = frozenset(
     {"total_do_mes", "quanto_posso_gastar", "gastos_por_categoria", "comparar_com_meses_anteriores"}
 )
+FERRAMENTAS_DE_CONTRATO = frozenset({"listar_contratos", "carencia_cumprida", "custo_cancelamento"})  # só datas e valores
 AVISO_DO_CANAL = (
     "Você está falando pelo Telegram, que NÃO é criptografado de ponta a ponta. Responda curto, só com "
     "totais e comparações. Se pedirem lista de gastos, nomes ou detalhes, diga que isso só está no painel. "
+    "Sobre contratos, só há carência e custo de cancelamento (nada do texto das cláusulas: isso só no painel). "
     "Para lembretes use as ferramentas de lembrete: nunca invente o horário (se faltar, pergunte), use "
     "'em_minutos' para 'daqui a X horas' e diga que o dono precisa responder 'sim' para confirmar."
 )
@@ -130,8 +133,11 @@ def registro_agregado() -> RegistroFerramentas:
 
 
 def registro_do_telegram() -> RegistroFerramentas:
-    """Ferramentas agregadas mais as de lembretes (criar e cancelar só rodam após o 'sim' do dono)."""
+    """Agregadas, carência e cancelamento de contratos (só números) e lembretes (gravar exige o 'sim' do dono)."""
     registro = registro_agregado()
+    for ferramenta in FERRAMENTAS_CONTRATOS:
+        if ferramenta.nome in FERRAMENTAS_DE_CONTRATO and not ferramenta.grava:
+            registro.registrar(ferramenta)
     registrar_lembretes(registro)
     return registro
 
