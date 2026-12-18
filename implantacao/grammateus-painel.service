@@ -1,0 +1,23 @@
+# Painel e chat. Escuta SÓ em 127.0.0.1; quem expõe na rede privada é o `tailscale serve` (HTTPS dentro do Tailscale).
+# NUNCA túnel público e nunca na rede da casa.
+[Unit]
+Description=Grammateus - painel
+After=network-online.target
+
+[Service]
+User=grammateus
+Group=grammateus
+WorkingDirectory=/opt/grammateus/app
+ExecStart=/opt/grammateus/venv/bin/python -m scripts.painel
+Restart=always
+RestartSec=10
+MemoryMax=250M
+MemorySwapMax=0
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/grammateus/dados
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

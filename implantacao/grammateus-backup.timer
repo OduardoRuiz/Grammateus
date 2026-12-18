@@ -1,0 +1,10 @@
+# Todo dia às 03:20 (o vigia do celular busca o pacote depois, de madrugada). Se a caixa estava desligada, roda ao ligar.
+[Unit]
+Description=Grammateus - backup diário
+
+[Timer]
+OnCalendar=*-*-* 03:20:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

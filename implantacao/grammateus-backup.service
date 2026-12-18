@@ -1,0 +1,15 @@
+# Backup criptografado (AES-256-GCM): gera o pacote em BACKUP_DESTINO e mantém só os 5 últimos.
+[Unit]
+Description=Grammateus - backup criptografado
+
+[Service]
+Type=oneshot
+User=grammateus
+Group=grammateus
+WorkingDirectory=/opt/grammateus/app
+ExecStart=/opt/grammateus/venv/bin/python -m scripts.backup
+MemoryMax=200M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/grammateus/dados /opt/grammateus/backups
