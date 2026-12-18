@@ -1,5 +1,6 @@
 """Configuração do projeto: lê o .env e valida os valores."""
 
+from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -14,6 +15,21 @@ RAIZ_PROJETO = Path(__file__).resolve().parents[2]
 
 class ConfiguracaoInvalida(Exception):
     """Algum valor do .env não pode ser usado."""
+
+
+@dataclass(frozen=True)
+class ConfigAvisos:
+    """As escolhas dos avisos proativos (o que está ligado, em quais marcas avisar, quando ficar em silêncio)."""
+
+    limite: bool
+    resumo_semanal: bool
+    contratos: bool
+    extrato: bool
+    percentuais: tuple[int, ...]
+    dias_contratos: tuple[int, ...]
+    dias_extrato: int
+    silencio_inicio: int
+    silencio_fim: int
 
 
 class Configuracao(BaseSettings):
@@ -47,6 +63,16 @@ class Configuracao(BaseSettings):
     painel_hosts: str = ""
     # Fuso dos horários (lembretes, "hoje"). Nome da lista IANA; vazio = America/Sao_Paulo.
     fuso_horario: str = "America/Sao_Paulo"
+    # Avisos proativos pelo Telegram (cada um pode ser desligado). Sem horário de silêncio de 22h às 7h.
+    aviso_limite: bool = True
+    aviso_resumo_semanal: bool = True
+    aviso_contratos: bool = True
+    aviso_extrato: bool = True
+    aviso_limite_percentuais: str = "80,100"
+    aviso_contratos_dias: str = "60,30"
+    aviso_extrato_dias: int = Field(default=7, ge=1, le=365)
+    aviso_silencio_inicio: int = Field(default=22, ge=0, le=23)
+    aviso_silencio_fim: int = Field(default=7, ge=0, le=23)
 
     @field_validator("fuso_horario")
     @classmethod
@@ -60,6 +86,33 @@ class Configuracao(BaseSettings):
                 "FUSO_HORARIO inválido: use um nome como America/Sao_Paulo (no Windows, instale o pacote tzdata)."
             ) from None
         return valor
+
+    @field_validator("aviso_limite_percentuais", "aviso_contratos_dias")
+    @classmethod
+    def _lista_de_inteiros(cls, valor: str) -> str:
+        """Números inteiros de 1 a 1000 separados por vírgula (ex.: 80,100)."""
+        try:
+            numeros = [int(x) for x in valor.split(",") if x.strip()]
+        except ValueError:
+            numeros = []
+        if not numeros or any(not 1 <= n <= 1000 for n in numeros):
+            raise ConfiguracaoInvalida("AVISO_LIMITE_PERCENTUAIS e AVISO_CONTRATOS_DIAS: use números de 1 a 1000 separados por vírgula.")
+        return ",".join(str(n) for n in sorted(set(numeros)))
+
+    @property
+    def avisos(self) -> "ConfigAvisos":
+        """As escolhas dos avisos proativos, já em números."""
+        return ConfigAvisos(
+            limite=self.aviso_limite,
+            resumo_semanal=self.aviso_resumo_semanal,
+            contratos=self.aviso_contratos,
+            extrato=self.aviso_extrato,
+            percentuais=tuple(int(x) for x in self.aviso_limite_percentuais.split(",")),
+            dias_contratos=tuple(int(x) for x in self.aviso_contratos_dias.split(",")),
+            dias_extrato=self.aviso_extrato_dias,
+            silencio_inicio=self.aviso_silencio_inicio,
+            silencio_fim=self.aviso_silencio_fim,
+        )
 
     @property
     def fuso(self) -> ZoneInfo:

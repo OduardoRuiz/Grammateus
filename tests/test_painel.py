@@ -52,7 +52,7 @@ def test_mes_padrao_e_o_de_hoje_com_mentor_e_fixos(cliente):
 def test_traz_os_blocos_que_a_tela_usa(cliente):
     d = cliente.get("/api/mes?mes=2026-11").json()
     assert set(d) == {"hoje", "mes", "e_mes_atual", "resumo", "categorias", "comparacao",
-                      "maiores_gastos", "com_quem", "por_dia", "limite_centavos", "mentor", "fixos"}  # fmt: skip
+                      "maiores_gastos", "com_quem", "por_dia", "limite_centavos", "extrato", "mentor", "fixos"}  # fmt: skip
     assert d["resumo"]["periodo"] == {"inicio": "2026-11-01", "fim": "2026-11-30"}
     assert d["categorias"]["periodo"] == d["resumo"]["periodo"]
     assert len(d["maiores_gastos"]["gastos"]) == 8 and len(d["com_quem"]["nomes"]) == 8

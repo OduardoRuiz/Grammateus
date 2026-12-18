@@ -18,8 +18,11 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
 from sqlalchemy.orm import sessionmaker
 
+from grammateus.modulos.avisos import modelos as _modelos_avisos  # noqa: F401 - registra a tabela
+from grammateus.modulos.avisos.servicos import avisos
 from grammateus.modulos.contratos.ferramentas import FERRAMENTAS as FERRAMENTAS_CONTRATOS
 from grammateus.modulos.financeiro.ferramentas import FERRAMENTAS
+from grammateus.modulos.financeiro.servicos.orcamento import limite_em_uso
 from grammateus.modulos.lembretes.ferramentas import registrar_ferramentas as registrar_lembretes
 from grammateus.modulos.lembretes.servicos import agenda, comandos
 from grammateus.modulos.tarefas.servicos import tarefas
@@ -232,6 +235,14 @@ class BotTelegram:
         with self._fabrica() as sessao:
             return tarefas.cobrar_atrasadas(sessao, self._agora(), lambda msg: self._telegram.enviar(self._usuario, msg))
 
+    def avisar_proativos(self) -> int:
+        """Avisos por conta própria (limite do mês, resumo da semana, contratos, extrato velho). Fora do silêncio."""
+        with self._fabrica() as sessao:
+            limite = limite_em_uso(sessao, self._config.limite_mensal_centavos)
+            return avisos.enviar_avisos(
+                sessao, self._config.avisos, limite, self._agora(), lambda msg: self._telegram.enviar(self._usuario, msg)
+            )
+
     def _responder(self, pergunta: str) -> str:
         try:
             with self._fabrica() as sessao:
@@ -262,7 +273,7 @@ class BotTelegram:
                 dormir(PAUSA_APOS_ERRO)
             except Exception as erro:  # noqa: BLE001 - uma mensagem ruim não derruba o bot; sem conteúdo no log
                 registro_de_log.warning("telegram: erro ao tratar mensagem (%s)", type(erro).__name__)
-            for avisar in (self.avisar_devidos, self.cobrar_tarefas):
+            for avisar in (self.avisar_devidos, self.cobrar_tarefas, self.avisar_proativos):
                 try:
                     avisar()
                 except ErroTelegram as erro:

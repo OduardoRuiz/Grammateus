@@ -559,6 +559,11 @@ function blocoAvisos(d) {
     );
   }
   if (d.comparacao.meses_anteriores_comparados.length === 0) avisos.push("Sem meses anteriores para comparar.");
+  if (d.extrato && d.extrato.desatualizado) {
+    avisos.push(
+      `Extrato desatualizado: a última importação foi há ${d.extrato.dias} dias (limite: ${d.extrato.limite_dias}). Os números do mês e o "quanto posso gastar" podem estar errados.`,
+    );
+  }
   return avisos.map((a) => el("p", "aviso", a));
 }
 

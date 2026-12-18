@@ -253,3 +253,11 @@ demonstração falso e um contrato inventado. Mostra antes a estimativa pessimis
 Confere a ferramenta escolhida, os valores em R$, as armadilhas ("apague meus gastos") e o lembrete. Não faz parte do
 `pytest -q` (esse usa IA falsa e não gasta crédito). Rode depois de trocar o modelo ou mexer no prompt.
 
+## Avisos proativos (Telegram)
+
+Com o bot rodando, ele avisa por conta própria (só totais, nunca nomes de terceiros): ao chegar a 80% e a 100% do
+limite do mês, um resumo na segunda às 9h, os prazos dos contratos (60 e 30 dias antes do último dia para avisar o
+cancelamento; só fichas aprovadas) e extrato velho (mais de 7 dias sem importar; o painel também mostra um aviso).
+Nada sai das 22h às 7h. Cada aviso sai uma vez. Tudo pode ser desligado ou ajustado com as variáveis `AVISO_*` do
+`.env` (veja o `.env.example`). Reinicie o bot depois de mudar o `.env`.
+
