@@ -13,6 +13,8 @@
   <script src="/estaticos/chat.js" defer></script>
   <script src="/estaticos/tarefas.js" defer></script>
   <script src="/estaticos/upload.js" defer></script>
+  <script src="/estaticos/contratos.js" defer></script>
+  <script src="/estaticos/ajustes.js" defer></script>
   <script src="/estaticos/abas.js" defer></script>
 </head>
 <body>
@@ -76,9 +78,24 @@
     <ul id="lembrete-lista" class="tarefas"></ul>
   </section>
   <section id="contratos" class="modulo" data-secao="contratos" hidden aria-label="Contratos">
-    <p class="aviso">Em construção: aqui ficam os contratos.</p>
+    <p class="dica">Confira cada campo da ficha contra o contrato: é aqui que um erro custa caro. Enquanto a ficha não
+      for aprovada, nenhum cálculo (carência, cancelamento) é feito com ela. Corrigir a ficha: <code>python -m scripts.revisar_contrato</code>.
+      Para importar um contrato novo, use "Importar arquivo" em Ajustes.</p>
+    <p id="contratos-erro" class="erro" role="alert" hidden></p>
+    <ul id="contratos-lista" class="contratos"></ul>
+    <p id="contratos-vazio" class="dica" hidden>Nenhum contrato importado ainda.</p>
   </section>
   <section id="ajustes" class="modulo" data-secao="ajustes" hidden aria-label="Ajustes">
+    <h2 class="subtitulo">Limite do mês</h2>
+    <p class="dica">Quanto você quer gastar por mês. O mentor usa este valor ("quanto ainda posso gastar"). Vale mais que o
+      <code>LIMITE_MENSAL</code> do <code>.env</code>; apagar volta a valer o do <code>.env</code>.</p>
+    <form id="limite-form" class="form-linha" autocomplete="off">
+      <input id="limite-valor" type="text" inputmode="decimal" placeholder="ex.: 4500,00" aria-label="Limite mensal em reais" required>
+      <button type="submit">Salvar limite</button>
+      <button id="limite-remover" type="button" class="mini">Usar o do .env</button>
+    </form>
+    <p id="limite-atual" class="dica"></p>
+    <p id="limite-erro" class="erro" role="alert" hidden></p>
     <h2 class="subtitulo">Importar arquivo</h2>
     <p class="dica">Extrato (OFX), fatura do cartão (xlsx) ou contrato (PDF, MD ou TXT). O arquivo é lido na memória,
       anonimizado e descartado: o original não fica guardado. Você vê uma prévia antes de gravar. Depois, apague o

@@ -253,7 +253,7 @@ Próximos passos, todos do dono ou que exigem o dono:
 9. EM ANDAMENTO (18/12/2026): FEITOS (a) esqueleto com abas por módulo e a camada segura de rotas que gravam (JSON,
    mesma origem, `confirmado: true`) e (b) aba Tarefas e lembretes, com tabela `tarefas` própria (ligada ao lembrete
    quando tem dia e hora); cobrança das atrasadas pelo Telegram: 1 mensagem por dia, 8h–21h, até 3 por tarefa
-   (valores ajustáveis em `servicos/tarefas.py`). FALTAM (c) limite e metas, (d) categorias e fixos, (e) contratos.
+   (valores ajustáveis em `servicos/tarefas.py`). FEITOS tambem (c) limite mensal na aba Ajustes (grava no banco, tabela `ajustes`; vale mais que o .env) e (e) aba Contratos (ver ficha, aprovar revisao). FALTAM metas por categoria e (d) categorias e fixos editaveis.
    Plano original: o painel vira o centro de controle
    "Grammateus"; cada módulo é uma aba com o seu nome (Finanças, Tarefas e lembretes, Contratos, Ajustes).
    Uso igual no celular e no PC (layout adaptável), aberto pelo Tailscale. Decisões:
