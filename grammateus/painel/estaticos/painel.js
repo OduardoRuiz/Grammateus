@@ -566,6 +566,7 @@ function blocoAvisos(d) {
 
 async function buscar(caminho) {
   const r = await fetch(caminho, { headers: { Accept: "application/json" } });
+  if (r.status === 401) window.location.replace("/entrar");
   if (!r.ok) throw new Error(`Erro ${r.status}`);
   return r.json();
 }
@@ -656,7 +657,26 @@ function mover(passo) {
   if (i >= 0 && i < estado.meses.length) abrirMes(estado.meses[i]);
 }
 
+async function prepararSaida() {
+  try {
+    const e = await (await fetch("/api/acesso/estado")).json();
+    if (!e.exigido) return;
+    $("sair").hidden = false;
+    $("sair").addEventListener("click", async () => {
+      await fetch("/api/acesso/sair", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      window.location.replace("/entrar");
+    });
+  } catch {
+    /* sem o botão: o painel continua funcionando */
+  }
+}
+
 async function iniciar() {
+  prepararSaida();
   $("mes-anterior").addEventListener("click", () => mover(-1));
   $("mes-seguinte").addEventListener("click", () => mover(1));
   $("mes-escolhido").addEventListener("change", (e) => abrirMes(e.target.value));

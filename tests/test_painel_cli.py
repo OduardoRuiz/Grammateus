@@ -1,12 +1,14 @@
 """Testes do comando que sobe o painel. O servidor de verdade nunca sobe aqui."""
 
-from datetime import date
+import time
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
+from grammateus.modulos.acesso.servicos import login, senha_e_totp
 from grammateus.nucleo.banco import criar_fabrica_sessao, criar_motor, criar_tabelas
 from grammateus.nucleo.config import Configuracao
 from scripts import painel
@@ -21,6 +23,22 @@ def _banco(caminho: Path) -> None:
         popular(sessao, date(2026, 12, 13))
         sessao.commit()
     motor.dispose()
+
+
+def _logado(app, config: Configuracao, base_url: str = "http://localhost") -> TestClient:
+    """O banco real exige login: cria o acesso FALSO no mesmo arquivo e entra (a demonstração não precisa)."""
+    segredo, senha = senha_e_totp.gerar_segredo_totp(), "senha-falsa-de-teste-1"
+    agora, epoch = datetime(2026, 12, 13, 10, 0), time.time()
+    motor = criar_motor(config.caminho_banco)
+    criar_tabelas(motor)
+    with criar_fabrica_sessao(motor)() as sessao:
+        login.configurar(sessao, senha, segredo, senha_e_totp.codigo_totp(segredo, int(epoch // 30) - 1), agora, epoch - 30)
+        sessao.commit()
+    motor.dispose()
+    cliente = TestClient(app, base_url=base_url)
+    codigo = senha_e_totp.codigo_totp(segredo, int(epoch // 30))
+    assert cliente.post("/api/acesso/entrar", json={"senha": senha, "codigo": codigo}).status_code == 200
+    return cliente
 
 
 @pytest.fixture
@@ -82,7 +100,7 @@ def test_demo_usa_o_banco_de_demonstracao_e_o_painel_responde(com_demo):
 def test_sem_demo_usa_o_banco_real(config):
     _banco(config.caminho_banco)
     app, _ = preparar([], config)
-    assert TestClient(app, base_url="http://localhost").get("/api/historico").status_code == 200
+    assert _logado(app, config).get("/api/historico").status_code == 200
 
 
 def test_sem_demo_nao_olha_o_banco_de_demonstracao(com_demo):
@@ -115,7 +133,7 @@ def test_demo_respeita_o_limite_do_env(config):
 def test_sem_demo_nao_inventa_limite(config):
     _banco(config.caminho_banco)
     app, _ = preparar([], config)
-    mentor = TestClient(app, base_url="http://localhost").get("/api/mes").json()["mentor"]
+    mentor = _logado(app, config).get("/api/mes").json()["mentor"]
     assert mentor["disponivel"] is False
 
 
@@ -123,7 +141,7 @@ def test_hosts_do_env_chegam_ao_painel(config):
     _banco(config.caminho_banco)
     com_host = Configuracao(_env_file=None, pasta_dados=config.pasta_dados, painel_hosts="meu-pc.exemplo.ts.net")
     app, _ = preparar([], com_host)
-    assert TestClient(app, base_url="http://meu-pc.exemplo.ts.net").get("/api/historico").status_code == 200
+    assert _logado(app, com_host, "http://meu-pc.exemplo.ts.net").get("/api/historico").status_code == 200
 
 
 # ---------- main ----------
@@ -190,7 +208,7 @@ def test_banco_real_sem_valores_anon_nao_liga_o_chat(config, capsys):
     _banco(config.caminho_banco)
     app, _ = preparar([], config, llm=LLMFalso([]))
     assert "defina os valores ANON__" in capsys.readouterr().out
-    assert TestClient(app, base_url="http://localhost").get("/api/chat/status").json() == {"disponivel": False}
+    assert _logado(app, config).get("/api/chat/status").json() == {"disponivel": False}
 
 
 def test_banco_real_com_anon_liga_o_chat(config):
@@ -199,4 +217,4 @@ def test_banco_real_com_anon_liga_o_chat(config):
     _banco(config.caminho_banco)
     config = config.model_copy(update={"anon": {"CPF_EDUARDO": "111.444.777-35"}})
     app, _ = preparar([], config, llm=LLMFalso([]))
-    assert TestClient(app, base_url="http://localhost").get("/api/chat/status").json() == {"disponivel": True}
+    assert _logado(app, config).get("/api/chat/status").json() == {"disponivel": True}

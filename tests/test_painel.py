@@ -136,7 +136,7 @@ def test_historico_inclui_o_mes_de_hoje_mesmo_sem_dados():
 @pytest.mark.parametrize("metodo", ["post", "put", "patch", "delete"])
 @pytest.mark.parametrize("caminho", ["/api/mes", "/api/historico", "/"])
 def test_so_aceita_leitura(cliente, metodo, caminho):
-    assert getattr(cliente, metodo)(caminho).status_code == 405
+    assert cliente.request(metodo.upper(), caminho, json={}).status_code == 405
 
 
 def test_a_ferramenta_que_grava_nao_existe_no_painel():
