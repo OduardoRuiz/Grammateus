@@ -306,3 +306,34 @@ def test_limite_do_trecho(trecho, ok):
 def test_trecho_com_exatamente_as_palavras_do_lembrete_acha(sessao):
     agenda.criar(sessao, "tirar lixo", AGORA + timedelta(hours=1), AGORA)
     assert agenda.achar_por_trecho(sessao, "tirar lixo").texto == "tirar lixo"
+
+
+# ---------- contratos no Telegram (só carência e cancelamento) ----------
+
+
+def test_telegram_tem_carencia_e_cancelamento_mas_nao_o_texto_do_contrato():
+    from grammateus.canais.telegram import FERRAMENTAS_DE_CONTRATO
+
+    nomes = {d["function"]["name"] for d in registro_do_telegram().descricoes()}
+    assert FERRAMENTAS_DE_CONTRATO == {"listar_contratos", "carencia_cumprida", "custo_cancelamento"}
+    assert FERRAMENTAS_DE_CONTRATO <= nomes
+    assert "buscar_no_contrato" not in nomes and "ficha_do_contrato" not in nomes
+    assert "só há carência" in AVISO_DO_CANAL
+
+
+def test_carencia_pelo_bot_usa_o_calculo_do_codigo(fabrica):
+    from grammateus.modulos.contratos.servicos import fichas
+    from grammateus.modulos.contratos.servicos.ingestao import importar_contrato
+    from tests.contrato_falso import TEXTO, resposta_ficha
+
+    with fabrica() as s:
+        importar_contrato(s, ANON, LLMFalso([resposta_ficha()]), None, TEXTO.encode(), ".md", "plano_saude", "plano", date(2026, 7, 10))
+        fichas.aprovar_ficha(s, "plano_saude")
+        s.commit()
+    bot, tg, llm, _ = _bot(
+        fabrica,
+        [chamada("carencia_cumprida", _pedir({"contrato": "plano_saude", "procedimento": "parto"})), texto("O parto libera em 2026-11-06.")],
+    )
+    bot.processar(_msg(1, texto_="já saí da carência do parto?"))
+    assert tg.enviadas[-1] == (DONO, "O parto libera em 2026-11-06.")
+    assert "2026-11-06" in json.dumps(llm.recebidas[1])  # a data veio da ferramenta, não da IA
