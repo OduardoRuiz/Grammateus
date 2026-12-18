@@ -73,6 +73,37 @@ def criar(
     return lembrete
 
 
+def editar(
+    sessao: Session,
+    numero: int,
+    texto: str,
+    quando: datetime,
+    agora: datetime,
+    repete_diario: bool,
+    exige_confirmacao: bool,
+) -> Lembrete:
+    """Troca texto, horário e opções de um lembrete ativo. O texto deve vir já anonimizado. GRAVA.
+
+    O horário novo recomeça a contagem de avisos (e deixa de esperar o 'feito' de antes).
+    """
+    lembrete = sessao.get(Lembrete, numero)
+    if lembrete is None or lembrete.estado != ATIVO:
+        raise LembreteNaoEncontrado("Não achei um lembrete ativo com esse número.")
+    texto = " ".join(texto.split())
+    if not texto or len(texto) > MAX_TEXTO:
+        raise LembreteInvalido(f"O texto precisa ter de 1 a {MAX_TEXTO} caracteres.")
+    if quando <= agora:
+        raise LembreteInvalido("Esse horário já passou.")
+    lembrete.texto = texto
+    lembrete.base_em = lembrete.proximo_em = quando
+    lembrete.repete_diario = repete_diario
+    lembrete.exige_confirmacao = exige_confirmacao
+    lembrete.aguardando = False
+    lembrete.avisos = 0
+    sessao.flush()
+    return lembrete
+
+
 def listar(sessao: Session) -> list[Lembrete]:
     """Lembretes ativos, do mais próximo para o mais distante."""
     consulta = select(Lembrete).where(Lembrete.estado == ATIVO).order_by(Lembrete.proximo_em, Lembrete.id)

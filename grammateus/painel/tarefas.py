@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from grammateus.modulos.lembretes.servicos import agenda
+from grammateus.modulos.lembretes.servicos.agenda import LembreteInvalido
 from grammateus.modulos.tarefas.modelos import Tarefa
 from grammateus.modulos.tarefas.servicos import tarefas
 from grammateus.modulos.tarefas.servicos.tarefas import TarefaVista
@@ -48,6 +49,10 @@ class NovoLembrete(Gravacao):
     hora: time
     repete_diario: bool = False
     exige_confirmacao: bool = False
+
+
+class EdicaoDeLembrete(NovoLembrete):
+    id: int = Field(ge=1)
 
 
 def _tarefa_json(t: TarefaVista) -> dict[str, Any]:
@@ -90,6 +95,7 @@ def instalar_tarefas(
                 {
                     "id": x.id,
                     "texto": x.texto,
+                    "base_em": x.base_em.isoformat(timespec="minutes"),
                     "proximo_em": x.proximo_em.isoformat(timespec="minutes"),
                     "repete_diario": x.repete_diario,
                     "exige_confirmacao": x.exige_confirmacao,
@@ -152,6 +158,23 @@ def instalar_tarefas(
                 sessao.rollback()
                 raise
             return {"id": lembrete.id}
+
+    @app.post("/api/lembretes/editar")
+    def editar_lembrete(entrada: EdicaoDeLembrete) -> dict[str, bool]:
+        texto = seguro(entrada.texto)
+        with fabrica() as sessao:
+            try:
+                if sessao.scalar(select(Tarefa.id).where(Tarefa.lembrete_id == entrada.id)) is not None:
+                    raise LembreteInvalido("Esse aviso pertence a uma tarefa: edite a tarefa.")
+                agenda.editar(
+                    sessao, entrada.id, texto, datetime.combine(entrada.data, entrada.hora), agora(),
+                    entrada.repete_diario, entrada.exige_confirmacao,
+                )  # fmt: skip
+                sessao.commit()
+            except ErroDeNegocio:
+                sessao.rollback()
+                raise
+        return {"ok": True}
 
     @app.post("/api/lembretes/cancelar")
     def cancelar_lembrete(entrada: TarefaReferencia) -> dict[str, bool]:

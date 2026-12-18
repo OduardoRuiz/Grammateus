@@ -81,6 +81,7 @@ def test_atrasada_vem_marcada(api):
         ("/api/tarefas/excluir", {"id": 1}),
         ("/api/lembretes", {"texto": "x", "data": "2026-12-30", "hora": "09:00"}),
         ("/api/lembretes/cancelar", {"id": 1}),
+        ("/api/lembretes/editar", {"id": 1, "texto": "x", "data": "2026-12-30", "hora": "09:00"}),
     ],
 )
 def test_sem_confirmado_true_nada_grava(api, caminho, corpo):
@@ -182,10 +183,57 @@ def test_cria_lista_e_cancela_lembrete_solto(api):
     c, _ = api
     i = _post(c, "/api/lembretes", texto="tirar o lixo", data=AMANHA, hora="17:00", repete_diario=True, exige_confirmacao=True).json()["id"]
     lembrete = c.get("/api/tarefas").json()["lembretes"][0]
-    assert lembrete == {"id": i, "texto": "tirar o lixo", "proximo_em": f"{AMANHA}T17:00", "repete_diario": True, "exige_confirmacao": True}
+    assert lembrete == {"id": i, "texto": "tirar o lixo", "base_em": f"{AMANHA}T17:00", "proximo_em": f"{AMANHA}T17:00",
+                        "repete_diario": True, "exige_confirmacao": True}  # fmt: skip
     _post(c, "/api/lembretes/cancelar", id=i)
     assert c.get("/api/tarefas").json()["lembretes"] == []
     assert _post(c, "/api/lembretes/cancelar", id=i).status_code == 404  # já cancelado
+
+
+def test_edita_um_lembrete_solto(api):
+    c, fabrica = api
+    i = _post(c, "/api/lembretes", texto="tirar o lixo", data=AMANHA, hora="17:00").json()["id"]
+    r = _post(c, "/api/lembretes/editar", id=i, texto="levar o lixo", data="2026-12-30", hora="08:15",
+              repete_diario=True, exige_confirmacao=True)  # fmt: skip
+    assert r.status_code == 200 and r.json() == {"ok": True}
+    (l,) = c.get("/api/tarefas").json()["lembretes"]
+    assert l == {"id": i, "texto": "levar o lixo", "base_em": "2026-12-30T08:15", "proximo_em": "2026-12-30T08:15",
+                 "repete_diario": True, "exige_confirmacao": True}  # fmt: skip
+    with fabrica() as s:
+        assert s.query(Lembrete).count() == 1  # editou o mesmo, não criou outro
+
+
+def test_edicao_passa_pelo_anonimizador_e_falha_fechado(api):
+    c, _ = api
+    i = _post(c, "/api/lembretes", texto="x", data=AMANHA, hora="17:00").json()["id"]
+    _post(c, "/api/lembretes/editar", id=i, texto=f"ligar {CPF_FALSO}", data=AMANHA, hora="18:00")
+    texto = c.get("/api/tarefas").json()["lembretes"][0]["texto"]
+    assert CPF_FALSO not in texto and "[CPF DEMO]" in texto
+    c2, _ = _montar(anonimizador=None)
+    assert _post(c2, "/api/lembretes/editar", id=1, texto="x", data=AMANHA, hora="09:00").status_code == 503
+
+
+def test_edicao_recusa_passado_texto_vazio_inexistente_e_cancelado(api):
+    c, _ = api
+    i = _post(c, "/api/lembretes", texto="x", data=AMANHA, hora="17:00").json()["id"]
+    r = _post(c, "/api/lembretes/editar", id=i, texto="x", data="2026-12-18", hora="10:00")
+    assert r.status_code == 422 and "já passou" in r.json()["erro"]
+    assert _post(c, "/api/lembretes/editar", id=i, texto="   ", data=AMANHA, hora="17:00").status_code == 422
+    assert c.get("/api/tarefas").json()["lembretes"][0]["proximo_em"] == f"{AMANHA}T17:00"  # nada mudou
+    assert _post(c, "/api/lembretes/editar", id=99, texto="x", data=AMANHA, hora="17:00").status_code == 404
+    _post(c, "/api/lembretes/cancelar", id=i)
+    assert _post(c, "/api/lembretes/editar", id=i, texto="x", data=AMANHA, hora="17:00").status_code == 404
+
+
+def test_lembrete_de_tarefa_nao_se_edita_por_aqui(api):
+    c, fabrica = api
+    _post(c, "/api/tarefas", texto="x", vence_dia=AMANHA, vence_hora="09:00")
+    with fabrica() as s:
+        numero = s.query(Lembrete).one().id
+    r = _post(c, "/api/lembretes/editar", id=numero, texto="y", data=AMANHA, hora="10:00")
+    assert r.status_code == 422 and "tarefa" in r.json()["erro"]
+    with fabrica() as s:
+        assert s.query(Lembrete).one().texto != "y"
 
 
 def test_lembrete_no_passado_e_recusado(api):

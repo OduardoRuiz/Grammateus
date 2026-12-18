@@ -124,6 +124,7 @@ function itemDeLembrete(x, hoje) {
   if (x.exige_confirmacao) linha.append(el("span", "selo selo-aviso", "cobra o feito"));
   const acoes = el("span", "acoes-tarefa");
   acoes.append(
+    botao("Editar", "", () => editarLembrete(x)),
     botao("Cancelar", "perigo", () => {
       if (window.confirm(`Cancelar o lembrete "${x.texto}"?`)) gravar("/api/lembretes/cancelar", { id: x.id }, "lembrete-erro");
     }),
@@ -167,6 +168,29 @@ async function enviarTarefa(e) {
   }
 }
 
+// Edição: o formulário de novo lembrete é reaproveitado (o botão vira "Salvar" e aparece "Cancelar edição").
+let lembreteEmEdicao = null;
+
+function editarLembrete(x) {
+  lembreteEmEdicao = x.id;
+  const [dia, hora] = x.base_em.split("T");
+  $("lembrete-texto").value = x.texto;
+  $("lembrete-dia").value = dia;
+  $("lembrete-hora").value = hora;
+  $("lembrete-diario").checked = x.repete_diario;
+  $("lembrete-feito").checked = x.exige_confirmacao;
+  $("lembrete-salvar").textContent = "Salvar alterações";
+  $("lembrete-cancelar-edicao").hidden = false;
+  $("lembrete-texto").focus();
+}
+
+function sairDaEdicao() {
+  lembreteEmEdicao = null;
+  $("lembrete-form").reset();
+  $("lembrete-salvar").textContent = "Agendar";
+  $("lembrete-cancelar-edicao").hidden = true;
+}
+
 async function enviarLembrete(e) {
   e.preventDefault();
   const corpo = {
@@ -176,11 +200,14 @@ async function enviarLembrete(e) {
     repete_diario: $("lembrete-diario").checked,
     exige_confirmacao: $("lembrete-feito").checked,
   };
-  if (await gravar("/api/lembretes", corpo, "lembrete-erro")) $("lembrete-form").reset();
+  if (lembreteEmEdicao !== null) corpo.id = lembreteEmEdicao;
+  const caminho = lembreteEmEdicao !== null ? "/api/lembretes/editar" : "/api/lembretes";
+  if (await gravar(caminho, corpo, "lembrete-erro")) sairDaEdicao();
 }
 
 $("tarefa-form").addEventListener("submit", enviarTarefa);
 $("lembrete-form").addEventListener("submit", enviarLembrete);
+$("lembrete-cancelar-edicao").addEventListener("click", sairDaEdicao);
 $("tarefa-dia").addEventListener("change", () => {
   $("tarefa-hora").disabled = !$("tarefa-dia").value;
   if (!$("tarefa-dia").value) $("tarefa-hora").value = "";

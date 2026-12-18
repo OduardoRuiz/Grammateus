@@ -494,3 +494,41 @@ def test_todo_dia_so_sai_do_texto_em_diario_e_rotina(sessao):
     _cmd(sessao, "/diario 7:00 alongar todo dia")
     _cmd(sessao, "/rotina 8:00 remédio todos os dias")
     assert [x.texto for x in sorted(agenda.listar(sessao), key=lambda x: x.id)] == ["ligar todo dia", "alongar", "remédio"]
+
+
+# ---------- editar ----------
+
+
+def test_editar_troca_tudo_e_zera_a_cobranca(sessao):
+    x = agenda.criar(sessao, "antigo", AGORA + timedelta(hours=1), AGORA, exige_confirmacao=True)
+    x.aguardando, x.avisos = True, 2
+    novo = AGORA + timedelta(days=2)
+    y = agenda.editar(sessao, x.id, "  novo   texto ", novo, AGORA, repete_diario=True, exige_confirmacao=False)
+    assert y is x
+    assert (x.texto, x.base_em, x.proximo_em, x.repete_diario, x.exige_confirmacao) == ("novo texto", novo, novo, True, False)
+    assert (x.aguardando, x.avisos, x.estado) == (False, 0, "ativo")
+
+
+@pytest.mark.parametrize("texto_", ["", "   ", "x" * 81])
+def test_editar_recusa_texto_invalido_e_nao_muda_nada(sessao, texto_):
+    x = agenda.criar(sessao, "ok", AGORA + timedelta(hours=1), AGORA)
+    with pytest.raises(agenda.LembreteInvalido):
+        agenda.editar(sessao, x.id, texto_, AGORA + timedelta(hours=2), AGORA, False, False)
+    assert x.texto == "ok"
+
+
+def test_editar_aceita_80_caracteres_e_recusa_horario_passado_ou_igual_a_agora(sessao):
+    x = agenda.criar(sessao, "ok", AGORA + timedelta(hours=1), AGORA)
+    agenda.editar(sessao, x.id, "x" * 80, AGORA + timedelta(minutes=1), AGORA, False, False)
+    for quando in (AGORA, AGORA - timedelta(minutes=1)):
+        with pytest.raises(agenda.LembreteInvalido):
+            agenda.editar(sessao, x.id, "y", quando, AGORA, False, False)
+    assert x.texto == "x" * 80
+
+
+def test_editar_so_lembrete_ativo(sessao):
+    x = agenda.criar(sessao, "ok", AGORA + timedelta(hours=1), AGORA)
+    agenda.cancelar(sessao, x.id)
+    for numero in (x.id, 999):
+        with pytest.raises(agenda.LembreteNaoEncontrado):
+            agenda.editar(sessao, numero, "y", AGORA + timedelta(hours=2), AGORA, False, False)
