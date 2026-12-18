@@ -380,6 +380,27 @@ Próximos passos, todos do dono ou que exigem o dono:
    - A DEFINIR: tamanho do conjunto de perguntas, o que fazer com respostas que variam entre execuções (rodar
      cada pergunta N vezes e exigir X% de acertos), e onde guardar o resultado da última execução para comparar.
 
+16. A FAZER (definido com o dono em 18/12/2026, NÃO implementado): o banco continua sendo um SQLite comum
+   (um arquivo, abrível por qualquer ferramenta SQLite), onde dá para ir acrescentando tabelas e colunas
+   conforme os módulos crescem (tarefas, login, avisos, contas a pagar...) SEM perder o que já está dentro.
+   Esta NÃO é a migração para o celular LG (isso é o backup, item 14). Situação hoje:
+   - Tabela nova: já funciona sozinha (`criar_tabelas` cria o que falta ao subir o painel, o bot e os scripts).
+   - Mudar uma tabela que já existe (coluna nova, tipo diferente): NÃO funciona; até aqui a saída foi apagar o
+     banco e reimportar (foi o caso da coluna `tipo` de `contas`). Isso deixa de servir quando o banco tiver
+     contratos aprovados, tarefas e lembretes, porque ele passa a ser a ÚNICA cópia.
+   - Proposta (a confirmar com o dono): versão do esquema no próprio arquivo (`PRAGMA user_version`) e uma lista
+     numerada de passos pequenos (ex.: `ALTER TABLE ... ADD COLUMN ... DEFAULT ...`), aplicados ao subir, em
+     transação, na ordem, uma vez cada. Só biblioteca padrão (o Alembic seria dependência nova: avisar antes).
+   - Regras: preferir mudanças ADITIVAS (coluna nova com valor padrão); antes de aplicar passos, copiar o
+     banco para um arquivo de segurança ao lado (e recusar subir se a cópia falhar); nunca apagar coluna ou
+     tabela sem backup e sem o dono pedir; se um passo falhar, desfaz e para (falha fechada); o banco com
+     versão MAIOR que a do código é recusado (não rodar código velho em banco novo).
+   - Testes: um banco "antigo" (esquema da versão anterior, com dados falsos) migra e mantém os dados; rodar
+     a migração duas vezes não muda nada; passo que falha não deixa o banco pela metade; restaurar o backup
+     de um banco antigo e migrar funciona. Fazer ANTES de guardar contratos reais ou tarefas, e antes do login.
+   - A DEFINIR: o primeiro passo já nasce com o esquema atual como versão 1 (bancos criados antes recebem a
+     versão 1 sem alterar nada), e quem executa os passos (no início de cada script ou numa função única).
+
 ## Ainda em aberto (me pergunte quando chegar a hora)
 - Quais bancos exportam OFX/CSV e com que colunas.
 - Quais tipos de contrato vou ingerir primeiro.
