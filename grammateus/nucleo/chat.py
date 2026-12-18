@@ -63,7 +63,7 @@ Nunca invente cláusula nem valor. Lembre que isso não substitui conferir o con
 
 _PADRAO_VALOR = re.compile(r"-?R\$\s*\d[\d.]*,\d{2}")
 _PADRAO_GRAVOU = re.compile(
-    r"\b(reclassifiquei|alterei|troquei|mudei|gravei|salvei|atualizei|apaguei|exclu[ií]|registrei)\b",
+    r"\b(reclassifiquei|alterei|troquei|mudei|gravei|salvei|atualizei|apaguei|exclu[ií]|registrei|agendei|cancelei)\b",
     re.IGNORECASE,
 )
 _PADRAO_CONSULTOU = re.compile(
