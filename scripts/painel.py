@@ -33,6 +33,7 @@ from grammateus.painel.app import criar_app
 ENDERECO = "127.0.0.1"  # fixo de propósito: não existe opção para escutar na rede da casa
 PORTA_PADRAO = 8000
 LIMITE_DA_DEMO = Decimal("7000")  # só para o mentor aparecer na demonstração
+ANON_DA_DEMO = {"CPF_DEMO": "111.444.777-35"}  # CPF inventado: a demonstração também anonimiza o que se digita
 USO = "Uso: python -m scripts.painel [--demo] [--porta NUMERO]"
 
 
@@ -108,6 +109,7 @@ def preparar(
         chat=chat,
         embeddings=embeddings or _embeddings(config),
         hoje=config.hoje_local,
+        anonimizador=Anonimizador(config.anon) if config.anon else (Anonimizador(ANON_DA_DEMO) if demo else None),
         exigir_acesso=not demo,  # demonstração (dados falsos, só local) abre sem login; o banco real nunca
     )
     return app, porta

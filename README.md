@@ -140,6 +140,18 @@ necessários a senha **e** o código. A sessão dura 12 horas (botão **Sair** n
 seguidos o login trava por um tempo crescente. A recuperação é **só** por esse comando local. Todo pedido
 que grava é recusado se não vier da própria página (JSON, mesma origem).
 
+### Tarefas e lembretes (aba Tarefas)
+
+Uma lista igual à do Google Tarefas: adicionar, marcar como feita (o check), subtarefas (um nível),
+dia e hora opcionais, atrasadas em destaque, "Concluídas" como histórico e excluir (com confirmação).
+Tarefa **sem dia** só fica na lista. **Com dia e hora**, ela também cria um lembrete no Telegram (e
+concluir ou excluir a tarefa cancela o lembrete). Tarefa que passou do dia é **cobrada no Telegram**:
+no máximo uma mensagem por dia, entre 8h e 21h, e no máximo 3 cobranças por tarefa. Logo abaixo ficam os
+lembretes e rotinas (os mesmos do `/lembrar`, `/diario` e `/rotina`): dá para agendar e cancelar por ali.
+O texto digitado passa pelo anonimizador antes de gravar (exige os valores `ANON__` no `.env`; a
+demonstração usa um CPF inventado). O bot e o painel usam o mesmo banco, então o que muda no painel vale
+no bot sem reiniciar.
+
 ## Chat
 
 A aba **Chat** do painel só aparece ligada se `MISTRAL_CHAVE_API` estiver no `.env` (e, fora da

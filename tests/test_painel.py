@@ -268,3 +268,12 @@ def test_script_das_abas_conhece_os_mesmos_modulos(cliente):
     js = cliente.get("/estaticos/abas.js").text
     assert 'const ABAS = ["financas", "chat", "tarefas", "contratos", "ajustes"];' in js
     assert "aba:mostrada" in js and "textContent" not in js  # sem montar HTML na mão
+
+
+def test_aba_de_tarefas_tem_os_formularios_e_o_script_so_usa_textcontent(cliente):
+    html = cliente.get("/").text
+    for ident in ("tarefa-form", "tarefa-lista", "tarefa-historico", "lembrete-form", "lembrete-lista"):
+        assert f'id="{ident}"' in html
+    assert html.index("/estaticos/tarefas.js") < html.index("/estaticos/abas.js")  # escuta antes do 1º aviso de aba
+    js = cliente.get("/estaticos/tarefas.js").text
+    assert "innerHTML" not in js and "insertAdjacentHTML" not in js and "confirmado: true" in js

@@ -22,6 +22,7 @@ from grammateus.modulos.contratos.ferramentas import FERRAMENTAS as FERRAMENTAS_
 from grammateus.modulos.financeiro.ferramentas import FERRAMENTAS
 from grammateus.modulos.lembretes.ferramentas import registrar_ferramentas as registrar_lembretes
 from grammateus.modulos.lembretes.servicos import agenda, comandos
+from grammateus.modulos.tarefas.servicos import tarefas
 from grammateus.nucleo.anonimizador import AnonimizacaoErro, Anonimizador
 from grammateus.nucleo.chat import AcaoPendente, Chat, Turno
 from grammateus.nucleo.config import Configuracao
@@ -226,6 +227,11 @@ class BotTelegram:
         with self._fabrica() as sessao:
             return agenda.disparar_devidos(sessao, self._agora(), lambda msg: self._telegram.enviar(self._usuario, msg))
 
+    def cobrar_tarefas(self) -> int:
+        """Cobra as tarefas atrasadas (uma mensagem por dia, de dia, com no máximo 3 cobranças por tarefa)."""
+        with self._fabrica() as sessao:
+            return tarefas.cobrar_atrasadas(sessao, self._agora(), lambda msg: self._telegram.enviar(self._usuario, msg))
+
     def _responder(self, pergunta: str) -> str:
         try:
             with self._fabrica() as sessao:
@@ -256,9 +262,10 @@ class BotTelegram:
                 dormir(PAUSA_APOS_ERRO)
             except Exception as erro:  # noqa: BLE001 - uma mensagem ruim não derruba o bot; sem conteúdo no log
                 registro_de_log.warning("telegram: erro ao tratar mensagem (%s)", type(erro).__name__)
-            try:
-                self.avisar_devidos()
-            except ErroTelegram as erro:
-                registro_de_log.warning("telegram: aviso adiado (%s)", erro)
-            except Exception as erro:  # noqa: BLE001 - sem conteúdo no log
-                registro_de_log.warning("telegram: erro nos lembretes (%s)", type(erro).__name__)
+            for avisar in (self.avisar_devidos, self.cobrar_tarefas):
+                try:
+                    avisar()
+                except ErroTelegram as erro:
+                    registro_de_log.warning("telegram: aviso adiado (%s)", erro)
+                except Exception as erro:  # noqa: BLE001 - sem conteúdo no log
+                    registro_de_log.warning("telegram: erro nos avisos (%s)", type(erro).__name__)

@@ -11,6 +11,7 @@
   <script src="/estaticos/vendor/echarts.min.js" defer></script>
   <script src="/estaticos/painel.js" defer></script>
   <script src="/estaticos/chat.js" defer></script>
+  <script src="/estaticos/tarefas.js" defer></script>
   <script src="/estaticos/abas.js" defer></script>
 </head>
 <body>
@@ -48,7 +49,30 @@
     </form>
   </section>
   <section id="tarefas" class="modulo" data-secao="tarefas" hidden aria-label="Tarefas e lembretes">
-    <p class="aviso">Em construção: aqui ficam as tarefas e os lembretes.</p>
+    <form id="tarefa-form" class="form-linha" autocomplete="off">
+      <input id="tarefa-texto" type="text" maxlength="80" placeholder="Nova tarefa…" aria-label="Texto da tarefa" required>
+      <input id="tarefa-dia" type="date" aria-label="Dia (opcional)">
+      <input id="tarefa-hora" type="time" aria-label="Hora (opcional; avisa no Telegram)" disabled>
+      <button type="submit">Adicionar</button>
+    </form>
+    <p class="dica">Sem dia, a tarefa só fica na lista. Com dia e hora, ela também avisa no Telegram. Atrasadas são cobradas no Telegram, uma vez por dia.</p>
+    <p id="tarefa-erro" class="erro" role="alert" hidden></p>
+    <ul id="tarefa-lista" class="tarefas"></ul>
+    <details id="tarefa-historico" class="historico" hidden>
+      <summary>Concluídas</summary>
+      <ul id="tarefa-historico-lista" class="tarefas"></ul>
+    </details>
+    <h2 class="subtitulo">Lembretes e rotinas</h2>
+    <form id="lembrete-form" class="form-linha" autocomplete="off">
+      <input id="lembrete-texto" type="text" maxlength="80" placeholder="Novo lembrete…" aria-label="Texto do lembrete" required>
+      <input id="lembrete-dia" type="date" aria-label="Dia" required>
+      <input id="lembrete-hora" type="time" aria-label="Hora" required>
+      <label class="marca-check"><input id="lembrete-diario" type="checkbox"> todo dia</label>
+      <label class="marca-check"><input id="lembrete-feito" type="checkbox"> cobrar "feito"</label>
+      <button type="submit">Agendar</button>
+    </form>
+    <p id="lembrete-erro" class="erro" role="alert" hidden></p>
+    <ul id="lembrete-lista" class="tarefas"></ul>
   </section>
   <section id="contratos" class="modulo" data-secao="contratos" hidden aria-label="Contratos">
     <p class="aviso">Em construção: aqui ficam os contratos.</p>

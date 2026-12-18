@@ -218,3 +218,43 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .entrada button:disabled { opacity: 0.5; cursor: default; }
 .entrada .erro { color: #ff8a8a; margin: 0; }
 .sair { margin-left: 0.5rem; }
+
+/* ---------- tarefas e lembretes ---------- */
+.form-linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.form-linha input[type="text"] { flex: 1 1 14rem; }
+.form-linha input, .form-sub input {
+  min-height: 38px; padding: 0 12px; border: 1px solid var(--borda); border-radius: 10px;
+  background: var(--cartao); color: var(--texto); font: inherit;
+}
+.form-linha input:disabled { opacity: .4; }
+.form-linha button, .mini {
+  min-height: 38px; padding: 0 16px; border: 1px solid var(--borda); border-radius: 999px;
+  background: var(--cartao); color: var(--texto); font: inherit; font-weight: 600; cursor: pointer;
+}
+.form-linha button[type="submit"] { background: linear-gradient(90deg, var(--coral), var(--rosa)); border-color: transparent; color: #1a0f2e; }
+.marca-check { display: inline-flex; align-items: center; gap: 6px; color: var(--suave); font-size: .85rem; }
+.marca-check input { min-height: 0; accent-color: var(--rosa); }
+.dica { margin: 0; color: var(--suave); font-size: .82rem; }
+.erro { margin: 0; color: #ff8a8a; }
+.erro[hidden], .historico[hidden] { display: none; }
+.subtitulo { margin: 14px 0 0; font-size: 1rem; color: var(--suave); text-transform: uppercase; letter-spacing: .06em; }
+.tarefas { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.tarefa { padding: 10px 12px; border: 1px solid var(--borda); border-radius: 12px; background: var(--cartao); }
+.tarefa.atrasada { border-color: #ff6b6b; }
+.tarefa.concluida .texto-tarefa { text-decoration: line-through; color: var(--suave); }
+.linha-tarefa { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.linha-tarefa input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--rosa); cursor: pointer; }
+.texto-tarefa { flex: 1 1 10rem; overflow-wrap: anywhere; }
+.selo { padding: 2px 10px; border-radius: 999px; border: 1px solid var(--borda); font-size: .78rem; color: var(--suave); white-space: nowrap; }
+.selo-atraso { border-color: #ff6b6b; color: #ff9a9a; }
+.selo-aviso { color: var(--dourado); }
+.acoes-tarefa { display: flex; gap: 6px; }
+.mini { min-height: 30px; padding: 0 12px; font-size: .8rem; }
+.mini.perigo:hover { border-color: #ff6b6b; color: #ff9a9a; }
+.subs { margin-top: 8px; padding-left: 26px; }
+.subs .tarefa { background: transparent; }
+.form-sub { display: flex; gap: 8px; margin: 8px 0 0 26px; }
+.form-sub input { flex: 1; }
+.vazio { color: var(--suave); padding: 6px 2px; }
+.historico { color: var(--suave); }
+.historico summary { cursor: pointer; margin-bottom: 8px; }

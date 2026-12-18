@@ -105,14 +105,15 @@ def instalar_acesso(
             }
 
     @app.exception_handler(ErroDeNegocio)
-    async def erro_de_acesso(_: Request, erro: ErroDeNegocio) -> JSONResponse:
+    async def erro_de_negocio(_: Request, erro: ErroDeNegocio) -> JSONResponse:
+        """Erro com nome (as mensagens nunca trazem dados): vira JSON com o status certo (padrão 422)."""
         if isinstance(erro, login.AcessoBloqueado):
             return JSONResponse({"erro": str(erro), "segundos": erro.segundos}, status_code=429)
         if isinstance(erro, login.CredenciaisInvalidas):
             return JSONResponse({"erro": "Credenciais inválidas."}, status_code=401)
         if isinstance(erro, login.AcessoNaoConfigurado):
             return JSONResponse({"erro": str(erro)}, status_code=503)
-        raise erro
+        return JSONResponse({"erro": str(erro)}, status_code=getattr(erro, "status_http", 422))
 
     @app.post("/api/acesso/entrar")
     def entrar(entrada: EntradaLogin, requisicao: Request) -> JSONResponse:
