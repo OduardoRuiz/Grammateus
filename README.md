@@ -55,7 +55,7 @@ são anonimizados, por escolha minha, e vão para a API da IA.
 | Agente (Mistral, tool calling, travas no código) e chat no painel | pronto (falta implantar na caixa) |
 | Backup criptografado (AES-256-GCM) e restauração | pronto (falta agendar na caixa e levar ao celular) |
 | Contratos: PDF, ficha revisada, carência, cancelamento e busca com cláusula | pronto (falta testar com contrato real) |
-| Telegram (atalho, só respostas agregadas) | pronto (falta o token do bot) |
+| Telegram (atalho, só respostas agregadas) + lembretes e rotinas | pronto (falta o token do bot) |
 
 ## Como preparar (Windows, PowerShell)
 
@@ -167,6 +167,22 @@ de destino. A restauração nunca sobrescreve. Guarde a senha fora da caixa.
 Só responde ao seu id (`TELEGRAM_USUARIO`), em conversa privada, e só com ferramentas agregadas
 (totais e comparações). Como o Telegram não tem criptografia ponta a ponta, não existe ferramenta
 que liste lançamentos nesse canal.
+
+### Lembretes e rotinas (pelo Telegram)
+
+O bot também avisa no horário. Os comandos são lidos pelo código, sem IA (nada disso vai para a Mistral):
+
+| O que digitar | O que faz |
+|---|---|
+| `me lembre de tirar o lixo às 17h` ou `/lembrar 17:00 tirar o lixo` | avisa uma vez (se a hora já passou, é amanhã) |
+| `/lembrar amanhã 9h texto` ou `/lembrar 25/12 9h texto` | avisa em outra data |
+| `/diario 7:00 alongar` | avisa todo dia |
+| `/rotina 8:00 tomar remédio` | avisa todo dia e **cobra**: repete a cada 30 min (até 3 avisos) até você responder `feito` / `tomei` |
+| `/lista`, `/cancelar N`, `/feito [N]` | ver, cancelar e confirmar |
+
+Os horários são os do relógio da máquina onde o bot roda. O texto do lembrete passa pelo anonimizador antes
+de ser gravado, mas o Telegram não é criptografado de ponta a ponta: use textos genéricos (sem nome de remédio,
+valores ou dados sensíveis). Se o bot ficar desligado, o aviso sai atrasado quando voltar (uma vez só).
 
 ## Organização
 

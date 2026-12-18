@@ -3,6 +3,7 @@
 Uso (PowerShell, na pasta do projeto):
     .\\.venv\\Scripts\\python -m scripts.telegram
 
+Também avisa os seus lembretes (/lembrar, /rotina...) no horário.
 Precisa no .env: TELEGRAM_TOKEN, TELEGRAM_USUARIO (seu id numérico), MISTRAL_CHAVE_API e os
 valores ANON__. O Telegram não tem criptografia ponta a ponta: por isso só saem totais e
 comparações, nunca listas. Qualquer outra pessoa que escrever para o bot é ignorada.
@@ -12,7 +13,8 @@ import sys
 
 from grammateus.canais.telegram import BotTelegram, ClienteTelegram
 from grammateus.nucleo.anonimizador import Anonimizador
-from grammateus.nucleo.banco import criar_fabrica_sessao, criar_motor
+from grammateus.modulos.lembretes import modelos as _modelos_lembretes  # noqa: F401 - registra a tabela
+from grammateus.nucleo.banco import criar_fabrica_sessao, criar_motor, criar_tabelas
 from grammateus.nucleo.config import Configuracao, ConfiguracaoInvalida, carregar_configuracao
 from grammateus.nucleo.llm import ClienteLLM, ClienteMistral, LLMNaoConfigurado
 
@@ -27,12 +29,14 @@ def preparar(config: Configuracao | None = None, llm: ClienteLLM | None = None) 
     if not config.caminho_banco.is_file():
         raise ConfiguracaoInvalida("o banco não existe; importe um extrato primeiro.")
     llm = llm or ClienteMistral.da_configuracao(config)
+    motor = criar_motor(config.caminho_banco)
+    criar_tabelas(motor)  # cria só o que falta (tabela de lembretes)
     return BotTelegram(
         ClienteTelegram(config.telegram_token),
         llm,
         Anonimizador(config.anon),
         config.telegram_usuario,
-        criar_fabrica_sessao(criar_motor(config.caminho_banco)),
+        criar_fabrica_sessao(motor),
         config,
     )
 
