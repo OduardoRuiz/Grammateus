@@ -10,7 +10,7 @@ Nada de conteúdo vai para log, e o token nunca aparece em mensagens de erro.
 import logging
 import time
 from collections.abc import Callable
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 import httpx
@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
 from sqlalchemy.orm import sessionmaker
 
 from grammateus.modulos.financeiro.ferramentas import FERRAMENTAS
+from grammateus.modulos.lembretes.servicos import agenda, comandos
 from grammateus.nucleo.anonimizador import AnonimizacaoErro, Anonimizador
 from grammateus.nucleo.chat import Chat, Turno
 from grammateus.nucleo.config import Configuracao
@@ -40,7 +41,7 @@ PAUSA_APOS_ERRO = 5.0
 MAX_HISTORICO = 6
 AJUDA = (
     "Oi! Pergunte coisas como: 'quanto gastei em dezembro?', 'quanto ainda posso gastar?' ou "
-    "'gastei mais que o normal?'. Detalhes de lançamentos só no painel."
+    "'gastei mais que o normal?'. Detalhes de lançamentos só no painel.\n\n" + comandos.USO
 )
 
 
@@ -133,12 +134,15 @@ class BotTelegram:
         fabrica: sessionmaker,
         config: Configuracao,
         hoje: Callable[[], date] = date.today,
+        agora: Callable[[], datetime] = datetime.now,
     ) -> None:
         self._telegram = telegram
         self._usuario = usuario_permitido
         self._fabrica = fabrica
         self._config = config
         self._hoje = hoje
+        self._agora = agora
+        self._anonimizador = anonimizador
         self._chat = Chat(llm, registro_agregado(), anonimizador, aviso_do_canal=AVISO_DO_CANAL)
         self._historico: list[Turno] = []
 
@@ -159,11 +163,25 @@ class BotTelegram:
         pergunta = (mensagem.text or "").strip()
         if not pergunta:
             self._telegram.enviar(self._usuario, "Só entendo texto.")
-        elif pergunta.startswith("/"):
-            self._telegram.enviar(self._usuario, AJUDA)
         else:
-            self._telegram.enviar(self._usuario, self._responder(pergunta))
+            resposta = self._lembretes(pergunta)
+            if resposta is None:
+                resposta = AJUDA if pergunta.startswith("/") else self._responder(pergunta)
+            self._telegram.enviar(self._usuario, resposta)
         return True
+
+    def _lembretes(self, texto: str) -> str | None:
+        """Comandos de lembrete (sem IA). None se o texto não é desse assunto."""
+        try:
+            with self._fabrica() as sessao:
+                return comandos.tratar(sessao, self._anonimizador, texto, self._agora())
+        except AnonimizacaoErro:
+            return "Essa mensagem foi bloqueada pela anonimização e não foi gravada."
+
+    def avisar_devidos(self) -> int:
+        """Manda os lembretes cujo horário chegou. Se o envio falhar, tenta de novo na próxima volta."""
+        with self._fabrica() as sessao:
+            return agenda.disparar_devidos(sessao, self._agora(), lambda msg: self._telegram.enviar(self._usuario, msg))
 
     def _responder(self, pergunta: str) -> str:
         try:
@@ -193,3 +211,9 @@ class BotTelegram:
                 dormir(PAUSA_APOS_ERRO)
             except Exception as erro:  # noqa: BLE001 - uma mensagem ruim não derruba o bot; sem conteúdo no log
                 registro_de_log.warning("telegram: erro ao tratar mensagem (%s)", type(erro).__name__)
+            try:
+                self.avisar_devidos()
+            except ErroTelegram as erro:
+                registro_de_log.warning("telegram: aviso adiado (%s)", erro)
+            except Exception as erro:  # noqa: BLE001 - sem conteúdo no log
+                registro_de_log.warning("telegram: erro nos lembretes (%s)", type(erro).__name__)

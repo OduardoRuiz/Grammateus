@@ -240,3 +240,17 @@ def test_telegram_sem_banco(tmp_path):
 
 def test_telegram_main_uso_errado(capsys):
     assert cmd_telegram.main(["x"]) == 2
+
+
+def test_telegram_cria_a_tabela_de_lembretes_em_banco_antigo(tmp_path):
+    """Banco criado antes dos lembretes: o bot cria a tabela que falta ao subir."""
+    from sqlalchemy import inspect
+
+    cfg = _config_telegram(tmp_path)
+    motor = criar_motor(cfg.caminho_banco)
+    from grammateus.modulos.lembretes.modelos import Lembrete
+
+    Lembrete.__table__.drop(motor)
+    assert "lembretes" not in inspect(motor).get_table_names()
+    cmd_telegram.preparar(cfg, LLMFalso([]))
+    assert "lembretes" in inspect(criar_motor(cfg.caminho_banco)).get_table_names()
