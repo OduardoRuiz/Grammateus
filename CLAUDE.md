@@ -326,6 +326,30 @@ Próximos passos, todos do dono ou que exigem o dono:
      então os limites de tamanho e o processamento em memória são obrigatórios; se rodar no PC, só o banco
      anonimizado vai para a caixa. Decidir na implantação.
 
+12. A FAZER (ideia aceita pelo dono em 18/12/2026; detalhes A DEFINIR antes de implementar): avisos
+   proativos pelo Telegram, em vez de o mentor só responder. Três partes:
+   - Alertas de gasto: chegou a X% do limite do mês, gasto acima do normal, e um resumo semanal. Só totais e
+     comparações (o Telegram não é criptografado). A DEFINIR: percentuais (ex.: 80% e 100%), dia e hora do
+     resumo, e como evitar repetir o mesmo alerta no mesmo mês (guardar o que já foi avisado).
+   - Lembretes gerados pelos contratos: a ficha revisada tem datas (fim da vigência, aniversário do reajuste,
+     prazo do aviso prévio). O sistema cria os lembretes sozinho ("faltam 60 dias para o prazo de cancelar
+     sem renovar"), calculados pelo código e só para fichas APROVADAS; se a ficha mudar, os lembretes
+     gerados são recalculados. A DEFINIR: com quantos dias de antecedência avisar.
+   - Aviso de extrato desatualizado: se a última importação tem mais de N dias, avisa no Telegram e mostra
+     um selo no painel, porque "quanto posso gastar" fica errado sem o dono perceber. A DEFINIR: N.
+   - Regras comuns: "hoje" e "agora" vêm do sistema; cada aviso proativo pode ser desligado no .env (ou, depois,
+     na aba Ajustes); nada de aviso fora de um horário silencioso (A DEFINIR, ex.: 22h às 7h); sem
+     conteúdo detalhado nem nomes de terceiros nas mensagens.
+13. A FAZER (ideia aceita pelo dono em 18/12/2026; detalhes A DEFINIR): mentor financeiro mais completo.
+   - Contas a pagar: boletos e vencimentos com lembrete, parcelas do cartão (compra parcelada: quantas faltam e
+     quanto pesa nos próximos meses) e assinaturas (detectar cobranças recorrentes pequenas e listá-las).
+     A DEFINIR: como entram os boletos (digitados no painel? lidos da fatura?) e se parcelas aparecem no
+     "quanto posso gastar" como gasto futuro comprometido.
+   - Categorização que aprende: ao reclassificar, o sistema propõe virar regra para os próximos lançamentos
+     parecidos. Vale só com confirmação do dono (grava) e a troca manual continua valendo mais que a regra.
+     A DEFINIR: o que conta como "parecido" (mesmo nome normalizado? palavra-chave?).
+   - Continua valendo: o código calcula, a IA explica; sem recomendação de investimento.
+
 ## Ainda em aberto (me pergunte quando chegar a hora)
 - Quais bancos exportam OFX/CSV e com que colunas.
 - Quais tipos de contrato vou ingerir primeiro.
