@@ -18,11 +18,12 @@ from grammateus.modulos.contratos.esquemas import Ficha
 from grammateus.modulos.contratos.modelos import Contrato
 from grammateus.modulos.contratos.servicos.calculos import somar_meses
 from grammateus.modulos.financeiro.modelos import ArquivoImportado
-from grammateus.modulos.financeiro.servicos import orcamento
+from grammateus.modulos.financeiro.servicos import comparativos, metas, orcamento
 from grammateus.modulos.financeiro.servicos.consultas import periodo_do_mes, resumo_do_periodo
 from grammateus.modulos.financeiro.servicos.formato import formatar_reais
 from grammateus.nucleo.config import ConfigAvisos
 
+DIA_MINIMO_ACIMA = 7  # antes disso o mês tem pouco dado e a comparação engana
 HORA_DO_RESUMO = 9  # segunda-feira, a partir das 9h
 SEGUNDA = 0
 
@@ -65,6 +66,48 @@ def avisos_do_limite(sessao: Session, cfg: ConfigAvisos, limite: int | None, hoj
         f"({formatar_reais(gasto)} de {formatar_reais(limite)}). Faltam {situacao.dias_restantes} dias contando hoje."
     )
     return [Aviso(f"limite:{maior}:{mes}", tuple(f"limite:{p}:{mes}" for p in cruzadas), texto)]
+
+
+def avisos_das_metas(sessao: Session, cfg: ConfigAvisos, hoje: date) -> list[Aviso]:
+    """Chegou a X% da meta de uma categoria (mesmos percentuais do limite do mês), um aviso por categoria."""
+    if not cfg.limite:
+        return []
+    mes = f"{hoje.year:04d}-{hoje.month:02d}"
+    avisos = []
+    for s in metas.situacao_das_metas(sessao, hoje):
+        cruzadas = [p for p in sorted(cfg.percentuais) if s.gasto_centavos * 100 >= p * s.meta_centavos]
+        if not cruzadas:
+            continue
+        texto = (
+            f"Atenção: você já usou {s.percentual}% da meta de {s.categoria} neste mês "
+            f"({formatar_reais(s.gasto_centavos)} de {formatar_reais(s.meta_centavos)})."
+        )
+        prefixo = f"meta:{s.categoria}"
+        avisos.append(
+            Aviso(f"{prefixo}:{cruzadas[-1]}:{mes}", tuple(f"{prefixo}:{p}:{mes}" for p in cruzadas), texto)
+        )
+    return avisos
+
+
+def avisos_acima_do_normal(sessao: Session, cfg: ConfigAvisos, hoje: date) -> list[Aviso]:
+    """Categoria acima do normal neste mês (regra de `comparativos`), um aviso por categoria e mês.
+
+    Só do dia 7 em diante. Só totais: a categoria, o gasto até hoje e a média dos mesmos dias nos meses anteriores.
+    """
+    if not cfg.acima_do_normal or hoje.day < DIA_MINIMO_ACIMA:
+        return []
+    mes = f"{hoje.year:04d}-{hoje.month:02d}"
+    comparacao = comparativos.comparar_mes(sessao, hoje.year, hoje.month, hoje)
+    return [
+        Aviso(
+            f"acima:{c.categoria}:{mes}",
+            (f"acima:{c.categoria}:{mes}",),
+            f"Gasto acima do normal em {c.categoria}: {formatar_reais(c.atual_centavos)} neste mês até hoje, "
+            f"contra uma média de {formatar_reais(c.media_anterior_centavos)} nos mesmos dias dos meses anteriores.",
+        )
+        for c in comparacao.categorias
+        if c.acima_do_normal
+    ]
 
 
 def aviso_semanal(sessao: Session, cfg: ConfigAvisos, limite: int | None, agora: datetime) -> list[Aviso]:
@@ -158,6 +201,8 @@ def enviar_avisos(
     hoje = agora.date()
     candidatos = [
         *avisos_do_limite(sessao, cfg, limite_centavos, hoje),
+        *avisos_das_metas(sessao, cfg, hoje),
+        *avisos_acima_do_normal(sessao, cfg, hoje),
         *aviso_semanal(sessao, cfg, limite_centavos, agora),
         *aviso_do_extrato(sessao, cfg, hoje),
         *avisos_dos_contratos(sessao, cfg, hoje),

@@ -30,6 +30,7 @@ class ConfigAvisos:
     dias_extrato: int
     silencio_inicio: int
     silencio_fim: int
+    acima_do_normal: bool = True
 
 
 class Configuracao(BaseSettings):
@@ -70,6 +71,7 @@ class Configuracao(BaseSettings):
     aviso_extrato: bool = True
     aviso_limite_percentuais: str = "80,100"
     aviso_contratos_dias: str = "60,30"
+    aviso_acima_do_normal: bool = True
     aviso_extrato_dias: int = Field(default=7, ge=1, le=365)
     aviso_silencio_inicio: int = Field(default=22, ge=0, le=23)
     aviso_silencio_fim: int = Field(default=7, ge=0, le=23)
@@ -112,6 +114,7 @@ class Configuracao(BaseSettings):
             dias_extrato=self.aviso_extrato_dias,
             silencio_inicio=self.aviso_silencio_inicio,
             silencio_fim=self.aviso_silencio_fim,
+            acima_do_normal=self.aviso_acima_do_normal,
         )
 
     @property

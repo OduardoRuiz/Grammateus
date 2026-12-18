@@ -246,6 +246,15 @@ Pilha: Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2 + SQLite, httpx, cryptogr
   ou marcar um nome como fixo informando valor e dia do mês. Isso muda o "quanto ainda posso gastar".
 - Tudo que grava pede confirmação (o botão só envia depois do clique).
 
+## Metas por categoria e aviso de gasto acima do normal
+
+- **Metas (aba Ajustes):** defina quanto quer gastar por mês numa categoria. A lista mostra quanto já foi gasto neste
+  mês e o percentual. O Telegram avisa uma vez por mês ao chegar a 80% e a 100% (mesmos percentuais de
+  `AVISO_LIMITE_PERCENTUAIS`; desligam com `AVISO_LIMITE=false`). Fatura do cartão não tem meta.
+- **Gasto acima do normal:** a partir do dia 7, se uma categoria já passou de 150% da média dos mesmos dias nos 3 meses
+  anteriores (e pelo menos R$ 50 acima), o Telegram avisa uma vez por categoria e mês. Desliga com
+  `AVISO_ACIMA_DO_NORMAL=false`.
+
 ## Importar arquivo pelo painel (aba Ajustes)
 
 Envie um extrato OFX, a fatura do cartão (xlsx) ou um contrato (PDF, MD, TXT). O tipo é reconhecido pelo

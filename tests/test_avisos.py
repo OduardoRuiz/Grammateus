@@ -29,7 +29,8 @@ MANHA = datetime(2026, 12, 14, 10, 0)
 
 def _cfg(**mudar) -> ConfigAvisos:
     base = dict(limite=True, resumo_semanal=True, contratos=True, extrato=True, percentuais=(80, 100),
-                dias_contratos=(60, 30), dias_extrato=7, silencio_inicio=22, silencio_fim=7)  # fmt: skip
+                dias_contratos=(60, 30), dias_extrato=7, silencio_inicio=22, silencio_fim=7,
+                acima_do_normal=False)  # fmt: skip
     return ConfigAvisos(**{**base, **mudar})
 
 
@@ -357,14 +358,16 @@ def test_bot_usa_o_limite_do_painel_em_vez_do_env(fabrica):
     with fabrica() as s:
         orcamento.definir_limite(s, orcamento.LIMITE_MAXIMO_CENTAVOS)  # o do painel vale mais: R$ 1 milhão, nunca estoura
         s.commit()
-    bot, tg = _bot(fabrica, aviso_resumo_semanal=False, aviso_extrato=False, aviso_contratos=False)
+    bot, tg = _bot(fabrica, aviso_resumo_semanal=False, aviso_extrato=False, aviso_contratos=False,
+                  aviso_acima_do_normal=False)
     assert bot.avisar_proativos() == 0 and tg.enviadas == []
 
 
 def test_bot_respeita_o_silencio_e_os_interruptores(fabrica):
     bot, tg = _bot(fabrica, agora=datetime(2026, 12, 14, 23, 0))
     assert bot.avisar_proativos() == 0
-    bot2, tg2 = _bot(fabrica, aviso_limite=False, aviso_resumo_semanal=False, aviso_contratos=False, aviso_extrato=False)
+    bot2, tg2 = _bot(fabrica, aviso_limite=False, aviso_resumo_semanal=False, aviso_contratos=False, aviso_extrato=False,
+                   aviso_acima_do_normal=False)
     assert bot2.avisar_proativos() == 0 and tg2.enviadas == []
 
 

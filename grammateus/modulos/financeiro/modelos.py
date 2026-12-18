@@ -76,6 +76,15 @@ class RegraDoDono(Base):
     categoria: Mapped[str] = mapped_column(String(40))
 
 
+class MetaCategoria(Base):
+    """Quanto o dono quer gastar, no máximo, por mês numa categoria."""
+
+    __tablename__ = "metas_categoria"
+
+    categoria: Mapped[str] = mapped_column(String(40), primary_key=True)
+    limite_centavos: Mapped[int] = mapped_column(Integer)
+
+
 class FixoAjustado(Base):
     """Correção do dono na lista de gastos fixos: 'excluir' (não é fixo) ou 'incluir' (é fixo)."""
 

@@ -227,8 +227,7 @@ sobreviventes equivalentes): migração de esquema do banco (16), login com senh
 (Finanças, Chat, Tarefas e lembretes, Contratos, Ajustes), tarefas com cobrança pelo Telegram (9b), upload de
 extrato/fatura/contrato com prévia (11), limite do mês editável e aba Contratos com aprovação da ficha (9c, 9e),
 teste manual da IA com a Mistral real (15; rodou 24/24 por ~US$ 0,09), avisos proativos (12), auditoria de dependências
-(17) e preparo da implantação (14). AINDA FALTAM: metas por categoria (9d, categorias e fixos editáveis, ficou pronto em 18/12),
-Face ID/passkey (10, 2ª fase), 13 (mentor completo), disco criptografado (estudo) e tudo o que exige o dono ou a caixa
+(17) e preparo da implantação (14). AINDA FALTAM: Face ID/passkey (10, 2ª fase), 13 (mentor completo), disco criptografado (estudo) e tudo o que exige o dono ou a caixa
 (lista abaixo). O texto antigo abaixo (17/12) segue válido para o que não foi mencionado aqui.
 
 Pronto e testado com dados FALSOS (nunca com a Mistral, o Telegram ou contratos reais): etapas 1 a 5,
@@ -262,7 +261,7 @@ Próximos passos, todos do dono ou que exigem o dono:
 9. EM ANDAMENTO (18/12/2026): FEITOS (a) esqueleto com abas por módulo e a camada segura de rotas que gravam (JSON,
    mesma origem, `confirmado: true`) e (b) aba Tarefas e lembretes, com tabela `tarefas` própria (ligada ao lembrete
    quando tem dia e hora); cobrança das atrasadas pelo Telegram: 1 mensagem por dia, 8h–21h, até 3 por tarefa
-   (valores ajustáveis em `servicos/tarefas.py`). FEITOS tambem (c) limite mensal na aba Ajustes (grava no banco, tabela `ajustes`; vale mais que o .env) e (e) aba Contratos (ver ficha, aprovar revisao). FEITO tambem (d) categorias e fixos editaveis (aba Ajustes: palavras-chave do dono em `regras_do_dono`, vale mais que as regras da casa e menos que a troca por nome; correcao dos fixos em `fixos_ajustados`: 'nao e fixo' ou 'e fixo' com valor e dia). FALTAM metas por categoria.
+   (valores ajustáveis em `servicos/tarefas.py`). FEITOS tambem (c) limite mensal na aba Ajustes (grava no banco, tabela `ajustes`; vale mais que o .env) e (e) aba Contratos (ver ficha, aprovar revisao). FEITO tambem (d) categorias e fixos editaveis (aba Ajustes: palavras-chave do dono em `regras_do_dono`, vale mais que as regras da casa e menos que a troca por nome; correcao dos fixos em `fixos_ajustados`: 'nao e fixo' ou 'e fixo' com valor e dia). FEITO tambem metas por categoria (tabela `metas_categoria`, aba Ajustes, aviso no Telegram a 80%/100% com os mesmos percentuais do limite; nao ha meta para 'fatura do cartao').
    Plano original: o painel vira o centro de controle
    "Grammateus"; cada módulo é uma aba com o seu nome (Finanças, Tarefas e lembretes, Contratos, Ajustes).
    Uso igual no celular e no PC (layout adaptável), aberto pelo Tailscale. Decisões:
@@ -343,7 +342,7 @@ Próximos passos, todos do dono ou que exigem o dono:
      então os limites de tamanho e o processamento em memória são obrigatórios; se rodar no PC, só o banco
      anonimizado vai para a caixa. Decidir na implantação.
 
-12. FEITO em 18/12/2026 (`grammateus/modulos/avisos/`, chamado pelo laço do bot; padrões configuráveis no `.env` com `AVISO_*`: limite 80% e 100%, resumo na segunda às 9h, contratos 60 e 30 dias antes do prazo do aviso prévio (só ficha aprovada; ficha corrigida recalcula), extrato velho após 7 dias (aviso + selo no painel), silêncio 22h–7h; cada aviso tem chave gravada em `avisos_enviados` e não repete; 'gasto acima do normal' ficou de fora): avisos
+12. FEITO em 18/12/2026 (`grammateus/modulos/avisos/`, chamado pelo laço do bot; padrões configuráveis no `.env` com `AVISO_*`: limite 80% e 100%, resumo na segunda às 9h, contratos 60 e 30 dias antes do prazo do aviso prévio (só ficha aprovada; ficha corrigida recalcula), extrato velho após 7 dias (aviso + selo no painel), silêncio 22h–7h; cada aviso tem chave gravada em `avisos_enviados` e não repete; 'gasto acima do normal' FEITO depois: categoria a 150% da media dos mesmos dias dos 3 meses anteriores e pelo menos R$ 50 acima, so a partir do dia 7, 1 aviso por categoria e mes, `AVISO_ACIMA_DO_NORMAL`; e avisos das metas por categoria): avisos
    proativos pelo Telegram, em vez de o mentor só responder. Três partes:
    - Alertas de gasto: chegou a X% do limite do mês, gasto acima do normal, e um resumo semanal. Só totais e
      comparações (o Telegram não é criptografado). A DEFINIR: percentuais (ex.: 80% e 100%), dia e hora do

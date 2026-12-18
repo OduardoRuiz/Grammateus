@@ -16,6 +16,7 @@
   <script src="/estaticos/contratos.js" defer></script>
   <script src="/estaticos/ajustes.js" defer></script>
   <script src="/estaticos/categorias.js" defer></script>
+  <script src="/estaticos/metas.js" defer></script>
   <script src="/estaticos/abas.js" defer></script>
 </head>
 <body>
@@ -107,6 +108,16 @@
     </form>
     <p id="regra-erro" class="erro" role="alert" hidden></p>
     <ul id="regra-lista" class="lista"></ul>
+    <h2 class="subtitulo">Metas por categoria</h2>
+    <p class="dica">Quanto você quer gastar, no máximo, por mês numa categoria. A lista mostra quanto já foi gasto neste mês.
+      O Telegram avisa quando você chega a 80% e a 100% da meta (os mesmos percentuais do limite do mês).</p>
+    <form id="meta-form" class="form-linha" autocomplete="off">
+      <select id="meta-categoria" aria-label="Categoria da meta"></select>
+      <input id="meta-valor" type="text" inputmode="decimal" placeholder="meta (ex.: 800,00)" aria-label="Meta mensal em reais" required>
+      <button type="submit">Salvar meta</button>
+    </form>
+    <p id="meta-erro" class="erro" role="alert" hidden></p>
+    <ul id="meta-lista" class="lista"></ul>
     <h2 class="subtitulo">Gastos fixos</h2>
     <p class="dica">O sistema acha sozinho os gastos que se repetem todo mês. Aqui você corrige: tire da lista o que não é
       fixo ou acrescente o que é (informe o valor e o dia do mês).</p>
