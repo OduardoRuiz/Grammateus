@@ -401,6 +401,17 @@ Próximos passos, todos do dono ou que exigem o dono:
    - A DEFINIR: o primeiro passo já nasce com o esquema atual como versão 1 (bancos criados antes recebem a
      versão 1 sem alterar nada), e quem executa os passos (no início de cada script ou numa função única).
 
+17. A FAZER (definido com o dono em 18/12/2026, NÃO implementado): auditoria das dependências, antes da
+   implantação na caixa e depois de tempos em tempos (manual, sem atualização automática). Pontos:
+   - Procurar vulnerabilidades conhecidas nas versões fixadas do `requirements.txt` (ferramenta de auditoria como
+     `pip-audit`: é ferramenta de DESENVOLVIMENTO, não vai para a caixa; ficaria em um `requirements-dev.txt`
+     separado e o dono é avisado antes de instalar, como pede a regra de dependências).
+   - Conferir que toda dependência continua com wheel para armv7 (a caixa não compila) e que as versões
+     continuam fixadas com `==`. A DEFINIR: travar também os hashes (mais seguro, mais trabalho para atualizar).
+   - Revisar o que cada biblioteca faz com a rede e com disco (ex.: httpx, FastAPI/uvicorn) e se há algo que
+     possa vazar dado; conferir licenças. Atualizar só com os testes e a mutação rodando, um pacote por vez.
+   - Resultado: um relatório curto (nome, versão, problema, ação), sem dados do dono.
+
 ## Ainda em aberto (me pergunte quando chegar a hora)
 - Quais bancos exportam OFX/CSV e com que colunas.
 - Quais tipos de contrato vou ingerir primeiro.
