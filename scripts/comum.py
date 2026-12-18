@@ -12,7 +12,8 @@ from sqlalchemy.orm import Session
 
 from grammateus.modulos.financeiro.servicos.importacao import ResultadoImportacao
 from grammateus.nucleo.anonimizador import Anonimizador
-from grammateus.nucleo.banco import criar_fabrica_sessao, criar_motor, criar_tabelas
+from grammateus.nucleo.banco import criar_fabrica_sessao, criar_motor
+from grammateus.nucleo.migracoes import migrar
 from grammateus.nucleo.config import Configuracao, ConfiguracaoInvalida, carregar_configuracao
 
 Importador = Callable[[Session, Anonimizador, bytes, date], ResultadoImportacao]
@@ -50,7 +51,7 @@ def executar(
         caminho = resolver_arquivo(config.pasta_entrada, argumentos[0])
         anonimizador = Anonimizador(config.anon)
         motor = criar_motor(config.caminho_banco)
-        criar_tabelas(motor)
+        migrar(motor, config.caminho_banco, config.agora_local())
         sessao = criar_fabrica_sessao(motor)()
         resultado = importar(sessao, anonimizador, caminho.read_bytes(), hoje or config.hoje_local())
         sessao.commit()

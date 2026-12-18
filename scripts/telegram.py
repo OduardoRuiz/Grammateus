@@ -14,7 +14,8 @@ import sys
 from grammateus.canais.telegram import BotTelegram, ClienteTelegram
 from grammateus.nucleo.anonimizador import Anonimizador
 from grammateus.modulos.lembretes import modelos as _modelos_lembretes  # noqa: F401 - registra a tabela
-from grammateus.nucleo.banco import criar_fabrica_sessao, criar_motor, criar_tabelas
+from grammateus.nucleo.banco import criar_fabrica_sessao, criar_motor
+from grammateus.nucleo.migracoes import migrar
 from grammateus.nucleo.config import Configuracao, ConfiguracaoInvalida, carregar_configuracao
 from grammateus.nucleo.llm import ClienteLLM, ClienteMistral, LLMNaoConfigurado
 
@@ -30,7 +31,7 @@ def preparar(config: Configuracao | None = None, llm: ClienteLLM | None = None) 
         raise ConfiguracaoInvalida("o banco não existe; importe um extrato primeiro.")
     llm = llm or ClienteMistral.da_configuracao(config)
     motor = criar_motor(config.caminho_banco)
-    criar_tabelas(motor)  # cria só o que falta (tabela de lembretes)
+    migrar(motor, config.caminho_banco, config.agora_local())  # cria o que falta e evolui o esquema com cópia de segurança
     return BotTelegram(
         ClienteTelegram(config.telegram_token),
         llm,

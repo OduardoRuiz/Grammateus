@@ -380,7 +380,8 @@ Próximos passos, todos do dono ou que exigem o dono:
    - A DEFINIR: tamanho do conjunto de perguntas, o que fazer com respostas que variam entre execuções (rodar
      cada pergunta N vezes e exigir X% de acertos), e onde guardar o resultado da última execução para comparar.
 
-16. A FAZER (definido com o dono em 18/12/2026, NÃO implementado): o banco continua sendo um SQLite comum
+16. FEITO em 18/12/2026 (`grammateus/nucleo/migracoes.py`; passos novos entram em `PASSOS`, numerados de 2 em diante;
+   a proposta abaixo foi implementada como descrita, com versão 1 = esquema atual e banco sem versão contando como 1). O banco continua sendo um SQLite comum
    (um arquivo, abrível por qualquer ferramenta SQLite), onde dá para ir acrescentando tabelas e colunas
    conforme os módulos crescem (tarefas, login, avisos, contas a pagar...) SEM perder o que já está dentro.
    Esta NÃO é a migração para o celular LG (isso é o backup, item 14). Situação hoje:

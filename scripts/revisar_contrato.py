@@ -17,9 +17,10 @@ from pydantic import ValidationError
 from grammateus.modulos.contratos import modelos as _modelos  # noqa: F401 - cria as tabelas
 from grammateus.modulos.contratos.esquemas import Ficha
 from grammateus.modulos.contratos.servicos import fichas
-from grammateus.nucleo.banco import criar_fabrica_sessao, criar_motor, criar_tabelas
+from grammateus.nucleo.banco import criar_fabrica_sessao, criar_motor
 from grammateus.nucleo.config import Configuracao, ConfiguracaoInvalida, carregar_configuracao
 from grammateus.nucleo.erros import ErroDeNegocio
+from grammateus.nucleo.migracoes import migrar
 from scripts.comum import ArquivoDeEntradaInvalido, resolver_arquivo
 
 USO = "Uso: python -m scripts.revisar_contrato APELIDO [--aprovar | --substituir ARQUIVO.json]"
@@ -44,7 +45,7 @@ def main(argumentos: list[str], config: Configuracao | None = None) -> int:
     try:
         config = config or carregar_configuracao()
         motor = criar_motor(config.caminho_banco)
-        criar_tabelas(motor)
+        migrar(motor, config.caminho_banco, config.agora_local())
         sessao = criar_fabrica_sessao(motor)()
         if acao == "--aprovar":
             fichas.aprovar_ficha(sessao, apelido)
