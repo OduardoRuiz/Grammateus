@@ -11,6 +11,8 @@ from grammateus.nucleo.erros import ErroDeNegocio
 class ContratoNaoEncontrado(ErroDeNegocio):
     """Não há contrato com esse apelido."""
 
+    status_http = 404
+
 
 class FichaNaoRevisada(ErroDeNegocio):
     """A ficha ainda não foi revisada pelo dono: nenhum cálculo é feito com ela."""

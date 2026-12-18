@@ -57,6 +57,15 @@ class Transacao(Base):
     ocorrencia: Mapped[int] = mapped_column(Integer, default=1)
 
 
+class Ajuste(Base):
+    """Um ajuste do dono feito pelo painel (chave e valor). Vale mais que o .env."""
+
+    __tablename__ = "ajustes"
+
+    chave: Mapped[str] = mapped_column(String(40), primary_key=True)
+    valor: Mapped[str] = mapped_column(String(120))
+
+
 class Reclassificacao(Base):
     """Categoria escolhida pelo dono para um nome (vale mais que as regras automáticas)."""
 

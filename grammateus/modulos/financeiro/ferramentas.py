@@ -178,7 +178,9 @@ def _fixo(fixo: GastoFixo) -> dict[str, Any]:
 
 def _quanto_posso_gastar(contexto: Contexto, args: ArgsSemParametros) -> dict[str, Any]:
     """Quanto ainda dá para gastar no mês, por dia, e a projeção do fim do mês."""
-    s = orcamento.situacao_do_mes(contexto.sessao, contexto.config.limite_mensal_centavos, contexto.hoje)
+    s = orcamento.situacao_do_mes(
+        contexto.sessao, orcamento.limite_em_uso(contexto.sessao, contexto.config.limite_mensal_centavos), contexto.hoje
+    )
     return {
         "hoje": s.hoje.isoformat(),
         "mes": _periodo(s.periodo),

@@ -24,9 +24,11 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from grammateus.modulos.financeiro.ferramentas import FERRAMENTAS
 from grammateus.modulos.financeiro.servicos import categorias
 from grammateus.modulos.financeiro.servicos.consultas import meses_com_dados, periodo_do_mes
-from grammateus.modulos.financeiro.servicos.orcamento import LimiteNaoDefinido
+from grammateus.modulos.financeiro.servicos.orcamento import LimiteNaoDefinido, limite_em_uso
 from grammateus.nucleo.anonimizador import AnonimizacaoErro, Anonimizador
 from grammateus.painel.acesso import instalar_acesso
+from grammateus.painel.ajustes import instalar_ajustes
+from grammateus.painel.contratos import instalar_contratos
 from grammateus.painel.tarefas import instalar_tarefas
 from grammateus.painel.upload import instalar_upload
 from grammateus.nucleo.chat import MAX_TEXTO, Chat, RespostaChat, Turno
@@ -115,7 +117,7 @@ def _mentor(registro: RegistroFerramentas, contexto: Contexto) -> dict[str, Any]
     try:
         return {"disponivel": True, **registro.executar("quanto_posso_gastar", {}, contexto)}
     except LimiteNaoDefinido:
-        return {"disponivel": False, "motivo": "Defina LIMITE_MENSAL no .env para ver o mentor."}
+        return {"disponivel": False, "motivo": "Defina o limite do mês em Ajustes para ver o mentor."}
 
 
 def _visao_do_mes(registro: RegistroFerramentas, contexto: Contexto, mes: str) -> dict[str, Any]:
@@ -133,7 +135,7 @@ def _visao_do_mes(registro: RegistroFerramentas, contexto: Contexto, mes: str) -
         "maiores_gastos": executar("maiores_gastos", {**faixa, "limite": ITENS_NAS_LISTAS}, contexto),
         "com_quem": executar("com_quem_mais_gastei", {**faixa, "limite": ITENS_NAS_LISTAS}, contexto),
         "por_dia": executar("gastos_por_dia", faixa, contexto),
-        "limite_centavos": contexto.config.limite_mensal_centavos,
+        "limite_centavos": limite_em_uso(contexto.sessao, contexto.config.limite_mensal_centavos),
         "mentor": _mentor(registro, contexto) if mes_atual else None,
         "fixos": executar("gastos_fixos", {}, contexto) if mes_atual else None,
     }
@@ -258,6 +260,8 @@ def criar_app(
         return _resposta_do_chat(_chat_ou_erro().cancelar(entrada.token))
 
     instalar_tarefas(app, fabrica, agora or config.agora_local, anonimizador)
+    instalar_contratos(app, fabrica)
+    instalar_ajustes(app, fabrica, config)
     instalar_upload(app, fabrica, hoje, anonimizador, llm, embeddings, relogio_do_upload)
 
     @app.get("/", include_in_schema=False)

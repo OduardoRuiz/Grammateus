@@ -84,7 +84,7 @@ def test_mes_sem_dados_vem_zerado_sem_erro(cliente):
 def test_sem_limite_o_mentor_diz_o_motivo():
     cliente, _ = _montar(limite=None)
     mentor = cliente.get("/api/mes").json()["mentor"]
-    assert mentor["disponivel"] is False and "LIMITE_MENSAL" in mentor["motivo"]
+    assert mentor["disponivel"] is False and "Ajustes" in mentor["motivo"]
 
 
 @pytest.mark.parametrize("mes", ["2026-13", "2026-00", "26-12", "dezembro", "2026-1", "2026-12-01", "SEGREDO-123"])
