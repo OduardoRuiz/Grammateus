@@ -367,7 +367,7 @@ Próximos passos, todos do dono ou que exigem o dono:
    a sincronização é do dono). Serviço do bot no systemd com reinício automático e `MemoryMax`.
    Não conectar na caixa sem o dono pedir.
 
-15. A FAZER (definido com o dono em 18/12/2026, NÃO implementado): teste da IA com a Mistral REAL, rodado só
+15. FEITO em 18/12/2026 (`scripts/avaliar_ia.py`, 12 perguntas x 2 rodadas, estimativa pessimista antes e SIM digitado; 1ª execução real na Mistral: 24/24, 42 chamadas, ~US$ 0,09; resultado em `PASTA_DADOS/avaliacao_ia.json`; fora do pytest, que usa IA falsa em `tests/test_avaliar_ia.py`): teste da IA com a Mistral REAL, rodado só
    à mão (`python -m scripts.avaliar_ia`), para pegar respostas inventadas e regressões ao trocar de modelo ou
    mexer no prompt. Hoje tudo é testado com fakes. Decisões:
    - Dados: SÓ o banco de demonstração falso (`popular_demo`) e o contrato falso (`exemplos/`), com resposta certa

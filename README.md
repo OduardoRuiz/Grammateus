@@ -245,3 +245,11 @@ em disco. Primeiro aparece uma PRÉVIA (período, quantos lançamentos são novo
 "Confirmar e gravar" grava. A prévia vale 10 minutos e o token é de uso único. Contrato: o texto anonimizado só
 vai para a Mistral (ficha e busca) depois do Confirmar, e a ficha nasce aguardando a sua revisão. Apagar o original
 (Downloads, lixeira, nuvem) continua sendo com você.
+
+## Teste da IA com a Mistral real (manual)
+
+`python -m scripts.avaliar_ia` roda 12 perguntas (2 rodadas cada) contra a Mistral de verdade, mas só com o banco de
+demonstração falso e um contrato inventado. Mostra antes a estimativa pessimista de custo e só segue se você digitar SIM.
+Confere a ferramenta escolhida, os valores em R$, as armadilhas ("apague meus gastos") e o lembrete. Não faz parte do
+`pytest -q` (esse usa IA falsa e não gasta crédito). Rode depois de trocar o modelo ou mexer no prompt.
+
