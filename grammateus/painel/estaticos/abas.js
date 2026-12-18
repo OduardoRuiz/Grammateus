@@ -1,11 +1,11 @@
 "use strict";
 
-// Abas por módulo: Finanças, Projeção, Chat, Tarefas, Contratos e Ajustes. Cada aba mostra a sua seção
+// Abas por módulo: Finanças, Chat, Projeção, Tarefas, Contratos e Ajustes. Cada aba mostra a sua seção
 // (data-secao) e esconde as outras; o seletor de mês só aparece em Finanças. A aba fica no
 // endereço (#tarefas), então recarregar a página volta para ela. Quem quiser reagir à troca
 // escuta o evento "aba:mostrada" (detail = nome da aba).
 
-const ABAS = ["financas", "projecao", "chat", "tarefas", "contratos", "ajustes"];
+const ABAS = ["financas", "chat", "projecao", "tarefas", "contratos", "ajustes"];
 
 function mostrarAba(nome) {
   if (!ABAS.includes(nome)) nome = "financas";
