@@ -8,7 +8,8 @@ chat (token de uso único). Escuta só em 127.0.0.1 (quem abre para o celular é
 """
 
 from collections.abc import Callable, Iterator
-from datetime import date
+import time
+from datetime import date, datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -25,6 +26,7 @@ from grammateus.modulos.financeiro.servicos import categorias
 from grammateus.modulos.financeiro.servicos.consultas import meses_com_dados, periodo_do_mes
 from grammateus.modulos.financeiro.servicos.orcamento import LimiteNaoDefinido
 from grammateus.nucleo.anonimizador import AnonimizacaoErro
+from grammateus.painel.acesso import instalar_acesso
 from grammateus.nucleo.chat import MAX_TEXTO, Chat, RespostaChat, Turno
 from grammateus.nucleo.config import Configuracao
 from grammateus.nucleo.contexto import Contexto
@@ -142,11 +144,18 @@ def criar_app(
     hosts_extras: list[str] | None = None,
     chat: Chat | None = None,
     embeddings: Any = None,
+    exigir_acesso: bool = False,
+    agora: Callable[[], datetime] | None = None,
+    epoch: Callable[[], float] = time.time,
 ) -> FastAPI:
-    """Monta o painel. 'hoje' é injetado (os testes fixam a data). Sem 'chat', a aba fica indisponível."""
+    """Monta o painel. 'hoje' é injetado (os testes fixam a data). Sem 'chat', a aba fica indisponível.
+
+    'exigir_acesso' liga o login (senha + 2FA); o script do painel liga sempre, menos na demonstração.
+    """
     app = FastAPI(title="Grammateus", docs_url=None, redoc_url=None, openapi_url=None)
     registro = _registro_so_leitura()
     permitidos = [*HOSTS_LOCAIS, *config.hosts_do_painel, *(hosts_extras or [])]
+    instalar_acesso(app, fabrica, permitidos, PASTA_ESTATICOS, agora or config.agora_local, epoch, exigir_acesso)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=permitidos)
 
     @app.middleware("http")

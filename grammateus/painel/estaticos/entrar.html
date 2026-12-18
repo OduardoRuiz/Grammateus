@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b0820">
+  <title>Entrar · Grammateus</title>
+  <link rel="icon" href="/estaticos/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/estaticos/painel.css">
+  <script src="/estaticos/entrar.js" defer></script>
+</head>
+<body>
+  <main class="entrada">
+    <div class="marca">
+      <img src="/estaticos/logo.svg" alt="" width="36" height="36">
+      <div><h1>Grammateus</h1><p>Entrar</p></div>
+    </div>
+    <p id="entrada-aviso" class="aviso" hidden></p>
+    <form id="entrada-form" autocomplete="off">
+      <label>Senha
+        <input id="entrada-senha" type="password" autocomplete="current-password" maxlength="200" required>
+      </label>
+      <label>Código do app autenticador
+        <input id="entrada-codigo" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required>
+      </label>
+      <button id="entrada-enviar" type="submit">Entrar</button>
+      <p id="entrada-erro" class="erro" role="alert" hidden></p>
+    </form>
+  </main>
+</body>
+</html>

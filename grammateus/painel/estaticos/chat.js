@@ -26,6 +26,7 @@ async function enviarJson(caminho, corpo) {
     body: JSON.stringify(corpo),
   });
   const dados = await r.json().catch(() => ({}));
+  if (r.status === 401) window.location.replace("/entrar");
   if (!r.ok) throw new Error(dados.erro || "Não consegui concluir. Tente de novo.");
   return dados;
 }

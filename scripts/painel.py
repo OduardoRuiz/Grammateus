@@ -103,7 +103,12 @@ def preparar(
     motor = criar_motor(caminho)
     migrar(motor, caminho, config.agora_local())  # versão do esquema; cria o que falta; cópia antes de mudar tabela
     app = criar_app(
-        config, criar_fabrica_sessao(motor), chat=chat, embeddings=embeddings or _embeddings(config), hoje=config.hoje_local
+        config,
+        criar_fabrica_sessao(motor),
+        chat=chat,
+        embeddings=embeddings or _embeddings(config),
+        hoje=config.hoje_local,
+        exigir_acesso=not demo,  # demonstração (dados falsos, só local) abre sem login; o banco real nunca
     )
     return app, porta
 

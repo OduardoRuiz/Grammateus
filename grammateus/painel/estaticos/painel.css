@@ -205,3 +205,13 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
   .numero { font-size: 1.4rem; }
   .topo { padding: 10px 14px; }
 }
+
+/* ---------- entrada (login) ---------- */
+.entrada { max-width: 22rem; margin: 12vh auto 0; padding: 0 1rem; display: grid; gap: 1rem; }
+.entrada form { display: grid; gap: 0.9rem; }
+.entrada label { display: grid; gap: 0.3rem; font-size: 0.9rem; }
+.entrada input { padding: 0.6rem 0.7rem; border-radius: 0.5rem; border: 1px solid #3a3470; background: #14102e; color: inherit; font-size: 1rem; }
+.entrada button { padding: 0.7rem; border-radius: 0.5rem; border: 0; background: #7c6cf0; color: #fff; font-size: 1rem; cursor: pointer; }
+.entrada button:disabled { opacity: 0.5; cursor: default; }
+.entrada .erro { color: #ff8a8a; margin: 0; }
+.sair { margin-left: 0.5rem; }

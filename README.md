@@ -124,6 +124,22 @@ categorias contra a média, maiores gastos, com quem mais gastei e gastos fixos.
 celular use `tailscale serve` e ponha o nome do aparelho em `PAINEL_HOSTS` no `.env`.
 Não carrega nada de fora (sem CDN).
 
+### Login (senha + app autenticador)
+
+O painel com o banco real **não abre sem login** (a demonstração, com dados inventados, abre direto).
+Antes do primeiro uso, no seu computador:
+
+```powershell
+.\.venv\Scripts\python -m scripts.configurar_acesso   # senha (12+ caracteres) + segredo para o app autenticador
+.\.venv\Scripts\python -m scripts.redefinir_acesso    # apaga o acesso (esqueceu a senha ou perdeu o app)
+```
+
+O script mostra um segredo de texto: no Google Authenticator, Aegis etc., escolha "inserir chave de
+configuração" (baseado em tempo) e digite o código de 6 números para confirmar. Para entrar são
+necessários a senha **e** o código. A sessão dura 12 horas (botão **Sair** no painel). Depois de 5 erros
+seguidos o login trava por um tempo crescente. A recuperação é **só** por esse comando local. Todo pedido
+que grava é recusado se não vier da própria página (JSON, mesma origem).
+
 ## Chat
 
 A aba **Chat** do painel só aparece ligada se `MISTRAL_CHAVE_API` estiver no `.env` (e, fora da

@@ -275,7 +275,9 @@ Próximos passos, todos do dono ou que exigem o dono:
      camada segura de rotas que gravam; (b) tarefas e lembretes; (c) limite e metas; (d) categorias e
      fixos; (e) contratos.
 
-10. A FAZER (definido com o dono em 18/12/2026, NÃO implementado): login e 2FA no painel. Vem ANTES das rotas
+10. FEITO em 18/12/2026 a 1ª fase (senha + TOTP; `grammateus/modulos/acesso/`, `grammateus/painel/acesso.py`,
+   `scripts.configurar_acesso` e `scripts.redefinir_acesso`; o painel do banco real recusa tudo sem login e a demo abre
+   direto). A 2ª fase, passkey/Face ID, continua A FAZER. Login e 2FA no painel. Vem ANTES das rotas
    que gravam (item 9). Decisões:
    - Um único usuário (o dono). Senha com hash forte (scrypt da biblioteca padrão) e segredo do 2FA no
      banco (que já vai criptografado no backup). Criados por um script de configuração inicial
