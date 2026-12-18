@@ -18,6 +18,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
 from sqlalchemy.orm import sessionmaker
 
+from grammateus.canais.batimento import Batedor, caminho_do_batimento
 from grammateus.modulos.avisos import modelos as _modelos_avisos  # noqa: F401 - registra a tabela
 from grammateus.modulos.avisos.servicos import avisos
 from grammateus.modulos.contratos.ferramentas import FERRAMENTAS as FERRAMENTAS_CONTRATOS
@@ -175,6 +176,7 @@ class BotTelegram:
         self._chat = Chat(llm, registro_do_telegram(), anonimizador, aviso_do_canal=AVISO_DO_CANAL)
         self._historico: list[Turno] = []
         self._pendente: AcaoPendente | None = None  # ação da IA esperando o 'sim' do dono
+        self._batedor = Batedor(caminho_do_batimento(config.pasta_dados))  # sinal de vida para o vigia
 
     def _autorizada(self, mensagem: _Mensagem) -> bool:
         """Só o dono, em conversa privada (o id da conversa é o do próprio dono)."""
@@ -264,6 +266,7 @@ class BotTelegram:
         """Laço principal: busca novidades e responde. Em erro de rede, espera e tenta de novo."""
         deslocamento = 0
         while continuar():
+            self._batedor.bater(time.time())
             try:
                 for item in self._telegram.novidades(deslocamento):
                     deslocamento = max(deslocamento, item.update_id + 1)

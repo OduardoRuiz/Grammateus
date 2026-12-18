@@ -358,7 +358,7 @@ Próximos passos, todos do dono ou que exigem o dono:
      A DEFINIR: o que conta como "parecido" (mesmo nome normalizado? palavra-chave?).
    - Continua valendo: o código calcula, a IA explica; sem recomendação de investimento.
 
-14. A FAZER na implantação na caixa (definido com o dono em 18/12/2026): o backup diário (etapa 7) vai
+14. PREPARADO em 18/12/2026, NADA feito na caixa (modelos systemd e passo a passo em `implantacao/`; sinal de vida do bot em `PASTA_DADOS/batimento.txt` + `python -m scripts.saude` para o vigia chamar; o vigia do celular BUSCA o pacote de backup e mede o relógio, ver `implantacao/LEIA-ME.md`). Definido com o dono em 18/12/2026: o backup diário (etapa 7) vai
    para o celular LG. O celular LG também roda o "vigia" do dono: ele avisa quando o bot parar e quando o
    relógio da caixa dessincronizar. As informações do vigia estão na pasta de documentação das caixas
    (`{{DOC_CAIXAS}}`, em `chave_claude.md`): LER antes de integrar. A DEFINIR depois de ler: como o bot
@@ -408,7 +408,7 @@ Próximos passos, todos do dono ou que exigem o dono:
    - A DEFINIR: o primeiro passo já nasce com o esquema atual como versão 1 (bancos criados antes recebem a
      versão 1 sem alterar nada), e quem executa os passos (no início de cada script ou numa função única).
 
-17. A FAZER (definido com o dono em 18/12/2026, NÃO implementado): auditoria das dependências, antes da
+17. FEITO em 18/12/2026 (relatório em `AUDITORIA_DEPENDENCIAS.md`; `requirements-dev.txt` com pip-audit; sem vulnerabilidades; ACHADO: o `cffi`, exigido pelo `cryptography`, NÃO tem wheel armv7: o dono precisa escolher como resolver antes da implantação; hashes travados ficaram de fora): auditoria das dependências, antes da
    implantação na caixa e depois de tempos em tempos (manual, sem atualização automática). Pontos:
    - Procurar vulnerabilidades conhecidas nas versões fixadas do `requirements.txt` (ferramenta de auditoria como
      `pip-audit`: é ferramenta de DESENVOLVIMENTO, não vai para a caixa; ficaria em um `requirements-dev.txt`

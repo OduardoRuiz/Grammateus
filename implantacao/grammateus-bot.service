@@ -1,0 +1,26 @@
+# Bot do Telegram (respostas só agregadas + lembretes, tarefas e avisos proativos).
+# Copiar para /etc/systemd/system/ na caixa (só depois de combinar com o dono). Ajuste os caminhos se forem outros.
+[Unit]
+Description=Grammateus - bot do Telegram
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=grammateus
+Group=grammateus
+WorkingDirectory=/opt/grammateus/app
+ExecStart=/opt/grammateus/venv/bin/python -m scripts.telegram
+Restart=always
+RestartSec=10
+# RAM da caixa é pequena (~970 MB): teto para o serviço, e sem swap para ele
+MemoryMax=250M
+MemorySwapMax=0
+# endurecimento básico (o bot só precisa ler o app e gravar em PASTA_DADOS)
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/grammateus/dados
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
