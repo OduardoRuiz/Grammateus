@@ -59,6 +59,8 @@ class Configuracao(BaseSettings):
     telegram_usuario: int | None = None
     # Limite de gastos do mês, em reais (ex.: 4500 ou 4500,50). Vazio = não definido.
     limite_mensal: Decimal | None = None
+    # Dia do mês em que a fatura do cartão fecha (a projeção de gastos usa isto).
+    dia_fechamento_cartao: int = Field(default=3, ge=1, le=28)
     # Nomes pelos quais o painel aceita ser chamado, além de localhost (ex.: o nome do
     # Tailscale), separados por vírgula. Protege contra páginas de terceiros no navegador.
     painel_hosts: str = ""

@@ -17,6 +17,7 @@
   <script src="/estaticos/ajustes.js" defer></script>
   <script src="/estaticos/categorias.js" defer></script>
   <script src="/estaticos/metas.js" defer></script>
+  <script src="/estaticos/projecao.js" defer></script>
   <script src="/estaticos/abas.js" defer></script>
 </head>
 <body>
@@ -30,6 +31,7 @@
     </div>
     <nav class="abas" aria-label="Módulos">
       <button type="button" data-aba="financas" class="ativa" aria-pressed="true">Finanças</button>
+      <button type="button" data-aba="projecao" aria-pressed="false">Projeção</button>
       <button type="button" data-aba="chat" aria-pressed="false">Chat</button>
       <button type="button" data-aba="tarefas" aria-pressed="false">Tarefas</button>
       <button type="button" data-aba="contratos" aria-pressed="false">Contratos</button>
@@ -52,6 +54,29 @@
       <input id="chat-pergunta" type="text" maxlength="2000" placeholder="Pergunte sobre seus gastos…" aria-label="Pergunta">
       <button id="chat-enviar" type="submit">Enviar</button>
     </form>
+  </section>
+  <section id="projecao" class="modulo" data-secao="projecao" hidden aria-label="Projeção de gastos">
+    <p class="dica">Mês a mês: os gastos que você cadastrou (pontuais e mensais) mais a fatura do cartão. A fatura aberta
+      entra no mês em que fecha; nos meses seguintes entra uma estimativa (média das últimas faturas). O que já passou
+      neste mês não conta: já está no extrato. É uma projeção, não uma garantia.</p>
+    <p id="projecao-fatura" class="dica"></p>
+    <p id="projecao-erro" class="erro" role="alert" hidden></p>
+    <div id="projecao-meses"></div>
+    <h2 class="subtitulo">Cadastrar gasto</h2>
+    <form id="gasto-form" class="form-linha" autocomplete="off">
+      <input id="gasto-descricao" type="text" maxlength="60" placeholder="descrição (ex.: IPVA)" aria-label="Descrição" required>
+      <input id="gasto-valor" type="text" inputmode="decimal" placeholder="valor (ex.: 350,00)" aria-label="Valor em reais" required>
+      <select id="gasto-tipo" aria-label="Tipo">
+        <option value="pontual">pontual (uma vez)</option>
+        <option value="mensal">mensal (todo mês)</option>
+      </select>
+      <input id="gasto-data" type="date" aria-label="Data do gasto pontual">
+      <input id="gasto-dia" type="number" min="1" max="31" placeholder="dia do mês" aria-label="Dia do mês" hidden>
+      <button type="submit">Cadastrar</button>
+    </form>
+    <p id="gasto-erro" class="erro" role="alert" hidden></p>
+    <h2 class="subtitulo">Gastos cadastrados</h2>
+    <ul id="gasto-lista" class="lista"></ul>
   </section>
   <section id="tarefas" class="modulo" data-secao="tarefas" hidden aria-label="Tarefas e lembretes">
     <form id="tarefa-form" class="form-linha" autocomplete="off">

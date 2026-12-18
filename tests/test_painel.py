@@ -260,13 +260,13 @@ def test_pagina_tem_uma_aba_e_uma_secao_para_cada_modulo(cliente):
     html = cliente.get("/").text
     abas = re.findall(r'data-aba="(\w+)"', html)
     secoes = re.findall(r'data-secao="(\w+)"', html)
-    assert abas == secoes == ["financas", "chat", "tarefas", "contratos", "ajustes"]
+    assert abas == secoes == ["financas", "projecao", "chat", "tarefas", "contratos", "ajustes"]
     assert "/estaticos/abas.js" in html and "Seu centro de controle" in html
 
 
 def test_script_das_abas_conhece_os_mesmos_modulos(cliente):
     js = cliente.get("/estaticos/abas.js").text
-    assert 'const ABAS = ["financas", "chat", "tarefas", "contratos", "ajustes"];' in js
+    assert 'const ABAS = ["financas", "projecao", "chat", "tarefas", "contratos", "ajustes"];' in js
     assert "aba:mostrada" in js and "textContent" not in js  # sem montar HTML na mão
 
 

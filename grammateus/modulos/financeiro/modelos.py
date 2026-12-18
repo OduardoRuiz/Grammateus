@@ -76,6 +76,23 @@ class RegraDoDono(Base):
     categoria: Mapped[str] = mapped_column(String(40))
 
 
+TIPO_PONTUAL = "pontual"
+TIPO_MENSAL = "mensal"
+
+
+class GastoPlanejado(Base):
+    """Gasto que o dono cadastrou para a projeção: pontual (numa data) ou mensal (todo mês, num dia)."""
+
+    __tablename__ = "gastos_planejados"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    descricao: Mapped[str] = mapped_column(String(80))  # já anonimizada
+    valor_centavos: Mapped[int] = mapped_column(Integer)
+    tipo: Mapped[str] = mapped_column(String(10))  # pontual ou mensal
+    data: Mapped[date | None] = mapped_column(Date, default=None)  # só no pontual
+    dia_do_mes: Mapped[int | None] = mapped_column(Integer, default=None)  # só no mensal
+
+
 class MetaCategoria(Base):
     """Quanto o dono quer gastar, no máximo, por mês numa categoria."""
 

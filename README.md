@@ -237,6 +237,14 @@ valores ou dados sensíveis). Se o bot ficar desligado, o aviso sai atrasado qua
 
 Pilha: Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2 + SQLite, httpx, cryptography, pypdf, pytest.
 
+## Projeção de gastos (aba Projeção)
+
+- Cadastre gastos **pontuais** (uma data) e **mensais** (um dia do mês). A tela mostra os próximos 6 meses com esses gastos
+  mais a **fatura do cartão**: a aberta (compras desde o último fechamento) entra no mês em que fecha; nos meses seguintes
+  entra uma estimativa, a média das últimas 3 faturas fechadas.
+- O dia de fechamento vem de `DIA_FECHAMENTO_CARTAO` no `.env` (padrão 3).
+- No mês de hoje só contam os gastos de hoje em diante (o que já passou está no extrato). É uma projeção, não uma garantia.
+
 ## Categorias e gastos fixos (aba Ajustes)
 
 - **Palavras de categoria:** cadastre uma palavra (ex.: `padoca`) e a categoria. Todo lançamento com essa palavra no

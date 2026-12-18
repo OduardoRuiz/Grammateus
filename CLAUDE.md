@@ -427,6 +427,14 @@ Próximos passos, todos do dono ou que exigem o dono:
      possa vazar dado; conferir licenças. Atualizar só com os testes e a mutação rodando, um pacote por vez.
    - Resultado: um relatório curto (nome, versão, problema, ação), sem dados do dono.
 
+18. FEITO em 18/12/2026 (`financeiro/servicos/projecao.py`, `painel/projecao.py`, aba Projeção; tabela `gastos_planejados`;
+   `DIA_FECHAMENTO_CARTAO` no .env, padrão 3, de 1 a 28): projeção mês a mês (6 meses) com gastos PONTUAIS e MENSAIS que o dono
+   cadastra no painel (descrição anonimizada, valor, data ou dia do mês; mês curto usa o último dia) e a fatura do cartão:
+   a ABERTA (compras desde o último fechamento) entra no mês em que fecha; nos meses seguintes entra a ESTIMATIVA (média das
+   últimas 3 faturas fechadas com compras; sem histórico, fica de fora). No mês de hoje só contam gastos de hoje em diante.
+   Ainda NAO entra: fixos detectados automaticamente (só os cadastrados), parcelas, vencimento da fatura (a fatura conta no
+   mês do FECHAMENTO, não do pagamento), comparação com o limite do mês.
+
 ## Ainda em aberto (me pergunte quando chegar a hora)
 - Quais bancos exportam OFX/CSV e com que colunas.
 - Quais tipos de contrato vou ingerir primeiro.
