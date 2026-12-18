@@ -66,6 +66,27 @@ class Ajuste(Base):
     valor: Mapped[str] = mapped_column(String(120))
 
 
+class RegraDoDono(Base):
+    """Palavra-chave escolhida pelo dono para uma categoria (vale mais que as regras da casa)."""
+
+    __tablename__ = "regras_do_dono"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    palavra: Mapped[str] = mapped_column(String(40), unique=True)  # uma palavra, sem acento
+    categoria: Mapped[str] = mapped_column(String(40))
+
+
+class FixoAjustado(Base):
+    """Correção do dono na lista de gastos fixos: 'excluir' (não é fixo) ou 'incluir' (é fixo)."""
+
+    __tablename__ = "fixos_ajustados"
+
+    nome: Mapped[str] = mapped_column(String(120), primary_key=True)
+    acao: Mapped[str] = mapped_column(String(10))  # excluir ou incluir
+    valor_centavos: Mapped[int | None] = mapped_column(Integer, default=None)  # só em 'incluir'
+    dia: Mapped[int | None] = mapped_column(Integer, default=None)  # só em 'incluir'
+
+
 class Reclassificacao(Base):
     """Categoria escolhida pelo dono para um nome (vale mais que as regras automáticas)."""
 

@@ -15,6 +15,7 @@
   <script src="/estaticos/upload.js" defer></script>
   <script src="/estaticos/contratos.js" defer></script>
   <script src="/estaticos/ajustes.js" defer></script>
+  <script src="/estaticos/categorias.js" defer></script>
   <script src="/estaticos/abas.js" defer></script>
 </head>
 <body>
@@ -96,6 +97,27 @@
     </form>
     <p id="limite-atual" class="dica"></p>
     <p id="limite-erro" class="erro" role="alert" hidden></p>
+    <h2 class="subtitulo">Palavras de categoria</h2>
+    <p class="dica">Quando uma palavra aparece no nome do lançamento, ele vai para a categoria escolhida. Vale mais que as
+      regras automáticas; a troca feita por nome (botão na lista de gastos) vale mais que as palavras.</p>
+    <form id="regra-form" class="form-linha" autocomplete="off">
+      <input id="regra-palavra" type="text" maxlength="40" placeholder="uma palavra (ex.: padoca)" aria-label="Palavra-chave" required>
+      <select id="regra-categoria" aria-label="Categoria"></select>
+      <button type="submit">Salvar palavra</button>
+    </form>
+    <p id="regra-erro" class="erro" role="alert" hidden></p>
+    <ul id="regra-lista" class="lista"></ul>
+    <h2 class="subtitulo">Gastos fixos</h2>
+    <p class="dica">O sistema acha sozinho os gastos que se repetem todo mês. Aqui você corrige: tire da lista o que não é
+      fixo ou acrescente o que é (informe o valor e o dia do mês).</p>
+    <ul id="fixos-lista" class="lista"></ul>
+    <form id="fixo-form" class="form-linha" autocomplete="off">
+      <input id="fixo-nome" type="text" maxlength="120" placeholder="nome (como no extrato)" aria-label="Nome do gasto" required>
+      <input id="fixo-valor" type="text" inputmode="decimal" placeholder="valor (ex.: 120,00)" aria-label="Valor esperado em reais" required>
+      <input id="fixo-dia" type="number" min="1" max="31" placeholder="dia" aria-label="Dia do mês" required>
+      <button type="submit">Marcar como fixo</button>
+    </form>
+    <p id="fixo-erro" class="erro" role="alert" hidden></p>
     <h2 class="subtitulo">Importar arquivo</h2>
     <p class="dica">Extrato (OFX), fatura do cartão (xlsx) ou contrato (PDF, MD ou TXT). O arquivo é lido na memória,
       anonimizado e descartado: o original não fica guardado. Você vê uma prévia antes de gravar. Depois, apague o

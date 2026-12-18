@@ -237,6 +237,15 @@ valores ou dados sensíveis). Se o bot ficar desligado, o aviso sai atrasado qua
 
 Pilha: Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2 + SQLite, httpx, cryptography, pypdf, pytest.
 
+## Categorias e gastos fixos (aba Ajustes)
+
+- **Palavras de categoria:** cadastre uma palavra (ex.: `padoca`) e a categoria. Todo lançamento com essa palavra no
+  nome vai para ela. Vale mais que as regras automáticas; a troca por nome (botão na lista de gastos) vale mais que
+  as palavras.
+- **Gastos fixos:** o sistema detecta sozinho. Você pode tirar da lista o que não é fixo ("Não é fixo", com "Desfazer")
+  ou marcar um nome como fixo informando valor e dia do mês. Isso muda o "quanto ainda posso gastar".
+- Tudo que grava pede confirmação (o botão só envia depois do clique).
+
 ## Importar arquivo pelo painel (aba Ajustes)
 
 Envie um extrato OFX, a fatura do cartão (xlsx) ou um contrato (PDF, MD, TXT). O tipo é reconhecido pelo

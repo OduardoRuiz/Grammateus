@@ -227,7 +227,7 @@ sobreviventes equivalentes): migração de esquema do banco (16), login com senh
 (Finanças, Chat, Tarefas e lembretes, Contratos, Ajustes), tarefas com cobrança pelo Telegram (9b), upload de
 extrato/fatura/contrato com prévia (11), limite do mês editável e aba Contratos com aprovação da ficha (9c, 9e),
 teste manual da IA com a Mistral real (15; rodou 24/24 por ~US$ 0,09), avisos proativos (12), auditoria de dependências
-(17) e preparo da implantação (14). AINDA FALTAM: 9d (categorias e fixos editáveis no painel), metas por categoria,
+(17) e preparo da implantação (14). AINDA FALTAM: metas por categoria (9d, categorias e fixos editáveis, ficou pronto em 18/12),
 Face ID/passkey (10, 2ª fase), 13 (mentor completo), disco criptografado (estudo) e tudo o que exige o dono ou a caixa
 (lista abaixo). O texto antigo abaixo (17/12) segue válido para o que não foi mencionado aqui.
 
@@ -262,7 +262,7 @@ Próximos passos, todos do dono ou que exigem o dono:
 9. EM ANDAMENTO (18/12/2026): FEITOS (a) esqueleto com abas por módulo e a camada segura de rotas que gravam (JSON,
    mesma origem, `confirmado: true`) e (b) aba Tarefas e lembretes, com tabela `tarefas` própria (ligada ao lembrete
    quando tem dia e hora); cobrança das atrasadas pelo Telegram: 1 mensagem por dia, 8h–21h, até 3 por tarefa
-   (valores ajustáveis em `servicos/tarefas.py`). FEITOS tambem (c) limite mensal na aba Ajustes (grava no banco, tabela `ajustes`; vale mais que o .env) e (e) aba Contratos (ver ficha, aprovar revisao). FALTAM metas por categoria e (d) categorias e fixos editaveis.
+   (valores ajustáveis em `servicos/tarefas.py`). FEITOS tambem (c) limite mensal na aba Ajustes (grava no banco, tabela `ajustes`; vale mais que o .env) e (e) aba Contratos (ver ficha, aprovar revisao). FEITO tambem (d) categorias e fixos editaveis (aba Ajustes: palavras-chave do dono em `regras_do_dono`, vale mais que as regras da casa e menos que a troca por nome; correcao dos fixos em `fixos_ajustados`: 'nao e fixo' ou 'e fixo' com valor e dia). FALTAM metas por categoria.
    Plano original: o painel vira o centro de controle
    "Grammateus"; cada módulo é uma aba com o seu nome (Finanças, Tarefas e lembretes, Contratos, Ajustes).
    Uso igual no celular e no PC (layout adaptável), aberto pelo Tailscale. Decisões:

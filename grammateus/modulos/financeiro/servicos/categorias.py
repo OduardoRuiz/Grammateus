@@ -1,7 +1,7 @@
 """Categorias de despesa: regras por palavra-chave e troca manual.
 
-Ordem de prioridade: 1) a categoria que EU escolhi para aquele nome; 2) as regras abaixo
-(a primeira que casar vence); 3) 'sem categoria'. A lista de categorias é FECHADA: nem a
+Ordem de prioridade: 1) a categoria que EU escolhi para aquele nome; 2) as palavras que EU
+cadastrei; 3) as regras abaixo (a primeira que casar vence); 4) 'sem categoria'. A lista de categorias é FECHADA: nem a
 IA nem o painel inventam categoria nova. Para ajustar, edite CATEGORIAS e REGRAS.
 """
 
@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from grammateus.modulos.financeiro.esquemas import CategoriaTotal, Periodo
-from grammateus.modulos.financeiro.modelos import Reclassificacao, Transacao
+from grammateus.modulos.financeiro.modelos import Reclassificacao, RegraDoDono, Transacao
 from grammateus.modulos.financeiro.servicos.consultas import (
     ConsultaVazia,
     gasto_comum,
@@ -21,6 +21,8 @@ from grammateus.modulos.financeiro.servicos.consultas import (
 from grammateus.nucleo.erros import ErroDeNegocio
 
 SEM_CATEGORIA = "sem categoria"
+MIN_PALAVRA = 3
+MAX_PALAVRA = 40
 CATEGORIAS = (
     "mercado e alimentação",
     "contas da casa",
@@ -61,6 +63,10 @@ class CategoriaInvalida(ErroDeNegocio):
     """A categoria pedida não está na lista fechada."""
 
 
+class RegraInvalida(ErroDeNegocio):
+    """A palavra-chave pedida não serve (vazia, mais de uma palavra, curta ou longa demais)."""
+
+
 class NomeNaoEncontrado(ErroDeNegocio):
     """Nenhum lançamento tem esse nome."""
 
@@ -70,12 +76,20 @@ def _nome_do_lancamento(operacao: str, contraparte: str | None) -> str:
     return contraparte or operacao
 
 
-def classificar(operacao: str, contraparte: str | None, manuais: dict[str, str]) -> str:
-    """Categoria do lançamento: escolha manual, depois regras, depois 'sem categoria'."""
+def classificar(
+    operacao: str,
+    contraparte: str | None,
+    manuais: dict[str, str],
+    regras_dono: dict[str, str] | None = None,
+) -> str:
+    """Categoria do lançamento: escolha manual, palavras do dono, regras da casa, 'sem categoria'."""
     nome = _nome_do_lancamento(operacao, contraparte)
     if nome in manuais:
         return manuais[nome]
     palavras = palavras_normalizadas(f"{operacao} {contraparte or ''}")
+    for palavra in sorted(regras_dono or {}):  # ordem fixa: o resultado não depende do acaso
+        if palavra in palavras:
+            return (regras_dono or {})[palavra]
     for categoria, chaves in REGRAS:
         if chaves & palavras:
             return categoria
@@ -87,9 +101,49 @@ def carregar_manuais(sessao: Session) -> dict[str, str]:
     return dict(sessao.execute(select(Reclassificacao.nome, Reclassificacao.categoria)).all())
 
 
+def carregar_regras_do_dono(sessao: Session) -> dict[str, str]:
+    """As palavras que eu cadastrei: palavra -> categoria."""
+    return dict(sessao.execute(select(RegraDoDono.palavra, RegraDoDono.categoria)).all())
+
+
+def adicionar_regra(sessao: Session, palavra: str, categoria: str) -> str:
+    """Cadastra (ou troca a categoria de) uma palavra-chave. GRAVA; quem chama faz o commit.
+
+    Só UMA palavra, sem acento, de 3 a 40 letras ou números. Devolve a palavra normalizada.
+    """
+    if categoria not in CATEGORIAS:
+        raise CategoriaInvalida("Categoria fora da lista permitida.")
+    palavras = palavras_normalizadas(palavra)
+    if len(palavras) != 1:
+        raise RegraInvalida("Informe uma palavra só.")
+    (limpa,) = palavras
+    if not MIN_PALAVRA <= len(limpa) <= MAX_PALAVRA:
+        raise RegraInvalida(f"A palavra precisa ter de {MIN_PALAVRA} a {MAX_PALAVRA} letras.")
+    atual = sessao.scalar(select(RegraDoDono).where(RegraDoDono.palavra == limpa))
+    if atual is None:
+        sessao.add(RegraDoDono(palavra=limpa, categoria=categoria))
+    else:
+        atual.categoria = categoria
+    sessao.flush()
+    return limpa
+
+
+def remover_regra(sessao: Session, palavra: str) -> None:
+    """Apaga uma palavra cadastrada. GRAVA; apagar o que não existe não faz nada."""
+    palavras = palavras_normalizadas(palavra)
+    if len(palavras) != 1:
+        raise RegraInvalida("Informe uma palavra só.")
+    (limpa,) = palavras
+    atual = sessao.scalar(select(RegraDoDono).where(RegraDoDono.palavra == limpa))
+    if atual is not None:
+        sessao.delete(atual)
+        sessao.flush()
+
+
 def totais_por_categoria(sessao: Session, periodo: Periodo) -> dict[str, tuple[int, int]]:
     """Categoria -> (total gasto, quantidade). Fatura do cartão fica de fora, como nos gastos."""
     manuais = carregar_manuais(sessao)
+    regras_dono = carregar_regras_do_dono(sessao)
     consulta = (
         select(Transacao.operacao, Transacao.contraparte, func.sum(-Transacao.valor_centavos), func.count())
         .where(*no_periodo(periodo), *gasto_comum())
@@ -97,7 +151,7 @@ def totais_por_categoria(sessao: Session, periodo: Periodo) -> dict[str, tuple[i
     )
     acumulado: dict[str, list[int]] = defaultdict(lambda: [0, 0])
     for operacao, contraparte, soma, quantidade in sessao.execute(consulta):
-        item = acumulado[classificar(operacao, contraparte, manuais)]
+        item = acumulado[classificar(operacao, contraparte, manuais, regras_dono)]
         item[0] += int(soma)
         item[1] += quantidade
     return {categoria: (total, qtd) for categoria, (total, qtd) in acumulado.items()}
