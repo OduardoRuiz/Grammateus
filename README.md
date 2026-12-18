@@ -287,3 +287,8 @@ cancelamento; só fichas aprovadas) e extrato velho (mais de 7 dias sem importar
 Nada sai das 22h às 7h. Cada aviso sai uma vez. Tudo pode ser desligado ou ajustado com as variáveis `AVISO_*` do
 `.env` (veja o `.env.example`). Reinicie o bot depois de mudar o `.env`.
 
+
+## Gastos por dia da semana
+Pergunte "em que dia da semana eu gasto mais?" no chat do painel ou no Telegram. A ferramenta `padrao_de_gastos`
+soma o que saiu em cada dia da semana e nos dias 1-10, 11-20 e 21 em diante. Não dá para perguntar por horário:
+os extratos do banco trazem só a data.

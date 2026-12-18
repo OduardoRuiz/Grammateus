@@ -142,7 +142,7 @@ def test_so_aceita_leitura(cliente, metodo, caminho):
 def test_a_ferramenta_que_grava_nao_existe_no_painel():
     nomes = [d["function"]["name"] for d in _registro_so_leitura().descricoes()]
     assert "reclassificar_categoria" not in nomes
-    assert len(nomes) == 10
+    assert len(nomes) == 11
 
 
 def test_nao_ha_rota_de_ferramentas_nem_de_escrita(cliente):

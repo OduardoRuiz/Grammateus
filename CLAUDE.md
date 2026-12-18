@@ -437,6 +437,8 @@ Próximos passos, todos do dono ou que exigem o dono:
    Ainda NAO entra: fixos detectados automaticamente (só os cadastrados), parcelas, vencimento da fatura (a fatura conta no
    mês do FECHAMENTO, não do pagamento), comparação com o limite do mês.
 
+19. FEITO em 18/12/2026 (`financeiro/servicos/padroes.py`, ferramenta `padrao_de_gastos`, valendo no chat do painel e no Telegram, só totais): gastos por DIA DA SEMANA (total, ocorrências no período e média) e por parte do mês (dias 1-10, 11-20, 21 em diante). NÃO existe consulta por HORÁRIO: conferido em 18/12/2026 que o OFX do Itaú traz hora fixa igual em todos os lançamentos e a fatura xlsx só tem o dia; a IA é instruída a dizer isso. Open Finance (via agregador) foi descartado por privacidade: os dados passariam por terceiro antes da anonimização.
+
 ## Ainda em aberto (me pergunte quando chegar a hora)
 - Quais bancos exportam OFX/CSV e com que colunas.
 - Quais tipos de contrato vou ingerir primeiro.

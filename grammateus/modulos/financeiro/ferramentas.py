@@ -9,7 +9,15 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from grammateus.modulos.financeiro.esquemas import ComparacaoMes, GastoFixo, MesComparado, NomeTotal, Periodo
-from grammateus.modulos.financeiro.servicos import categorias, comparativos, consultas, orcamento, projecao, recorrentes
+from grammateus.modulos.financeiro.servicos import (
+    categorias,
+    comparativos,
+    consultas,
+    orcamento,
+    padroes,
+    projecao,
+    recorrentes,
+)
 from grammateus.modulos.financeiro.servicos.formato import formatar_reais
 from grammateus.nucleo.contexto import Contexto
 from grammateus.nucleo.ferramentas import Ferramenta, RegistroFerramentas
@@ -105,6 +113,29 @@ def _gastos_por_dia(contexto: Contexto, args: Periodo) -> dict[str, Any]:
         "periodo": _periodo(args),
         "dias": [{"data": d.data.isoformat(), "total": _dinheiro(d.total_centavos)} for d in dias],
         "aviso": AVISO_FATURA,
+    }
+
+
+def _padrao_de_gastos(contexto: Contexto, args: Periodo) -> dict[str, Any]:
+    """Quanto saiu em cada dia da semana e em cada parte do mês (o extrato não tem hora)."""
+    semana = padroes.gastos_por_dia_da_semana(contexto.sessao, args)
+    partes = padroes.gastos_por_parte_do_mes(contexto.sessao, args)
+    return {
+        "periodo": _periodo(args),
+        "por_dia_da_semana": [
+            {
+                "dia": d.dia,
+                "total": _dinheiro(d.total_centavos),
+                "vezes_no_periodo": d.vezes_no_periodo,
+                "media_por_ocorrencia": _dinheiro(d.media_centavos),
+            }
+            for d in semana
+        ],
+        "por_parte_do_mes": [{"parte": p.parte, "total": _dinheiro(p.total_centavos)} for p in partes],
+        "aviso": (
+            AVISO_FATURA + " O banco só informa a DATA de cada gasto, não a hora: não é possível dizer quanto "
+            "se gastou em uma faixa de horário (ex.: entre meio-dia e 14h); diga isso se perguntarem."
+        ),
     }
 
 
@@ -303,6 +334,16 @@ FERRAMENTAS = (
         ),
         argumentos=ArgsTotalDoMes,
         funcao=_total_do_mes,
+    ),
+    Ferramenta(
+        nome="padrao_de_gastos",
+        descricao=(
+            "Quanto saiu em cada dia da semana (segunda a domingo) e nos dias 1-10, 11-20 e 21 em diante, "
+            "num período (datas AAAA-MM-DD, fim incluído). Use para 'em que dia da semana eu gasto mais?'. "
+            "NÃO existe horário do gasto, só a data."
+        ),
+        argumentos=Periodo,
+        funcao=_padrao_de_gastos,
     ),
     Ferramenta(
         nome="maiores_gastos",
