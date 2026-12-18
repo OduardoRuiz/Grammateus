@@ -248,6 +248,30 @@ Próximos passos, todos do dono ou que exigem o dono:
    horário local da máquina; aviso atrasado sai uma vez quando o bot volta. Só o Telegram tem essas
    ferramentas (o chat do painel não). Fica para depois: fuso configurável, painel para editar lembretes.
 
+9. A FAZER (definido com o dono em 18/12/2026, ainda NÃO implementado): o painel vira o centro de controle
+   "Grammateus"; cada módulo é uma aba com o seu nome (Finanças, Tarefas e lembretes, Contratos, Ajustes).
+   Uso igual no celular e no PC (layout adaptável), aberto pelo Tailscale. Decisões:
+   - Tarefas e lembretes (inspirado no Google Tarefas): tarefa pode NÃO ter horário (só fica na lista);
+     com data/hora, ela também avisa no Telegram. Ver lista, criar, excluir/cancelar (com confirmação),
+     marcar concluída com check (some da lista e vai para o histórico), subtarefas, data de vencimento e
+     destaque das atrasadas. Uma lista só (várias listas ficaram de fora por enquanto). Tarefa atrasada é
+     COBRADA pelo Telegram (frequência e limite de avisos a definir, para não virar spam).
+   - Também no painel: contratos (ver ficha, aprovar revisão, importar; apagar o ORIGINAL continua sendo
+     do dono), limite mensal e metas (hoje no .env) e categorias/fixos (revisar a lista de fixos e as
+     regras de categoria).
+   - Segurança (obrigatória antes de gravar pelo painel): hoje só 2 rotas gravam, cada uma com confirmação.
+     Toda rota nova que grava exige confirmação explícita, proteção contra pedido vindo de outro site
+     (conferir Origin/Host e tipo JSON) e validação Pydantic (extra="forbid"). Sem login: a proteção é o
+     Tailscale com 2FA e aprovação de dispositivos, então isso passa a ser pré-requisito.
+   - Dados: o bot e o painel escrevem no mesmo SQLite (WAL já ligado); o bot relê a tabela a cada volta,
+     então o que o painel muda vale sem reiniciar. Texto de tarefa/lembrete passa pelo anonimizador.
+   - Decisão técnica a tomar na hora: estender a tabela `lembretes` (campo de vencimento opcional,
+     `pai_id`, `concluida_em`) ou criar `tarefas` ligada a ela. Preferência inicial: tabela nova
+     `tarefas`, com ligação opcional a um lembrete, para não misturar "avisar" com "fazer".
+   - Ordem sugerida, uma etapa por vez, parando ao fim de cada: (a) esqueleto: renomear, abas por módulo e
+     camada segura de rotas que gravam; (b) tarefas e lembretes; (c) limite e metas; (d) categorias e
+     fixos; (e) contratos.
+
 ## Ainda em aberto (me pergunte quando chegar a hora)
 - Quais bancos exportam OFX/CSV e com que colunas.
 - Quais tipos de contrato vou ingerir primeiro.
