@@ -66,16 +66,46 @@ def _data(token: str, agora: datetime) -> date | None:
     return resultado
 
 
-def _quando(argumentos: list[str], agora: datetime, aceita_data: bool) -> tuple[datetime, str]:
-    """Separa [data] hora texto. Sem data, é hoje (ou amanhã, se a hora já passou)."""
+_PREPOSICOES_DE_HORA = ("as", "às", "a")
+_TODO_DIA = re.compile(r"\b(todos os dias|todo santo dia|todo dia|diariamente)\b", re.IGNORECASE)
+
+
+def _posicao_da_hora(palavras: list[str]) -> int | None:
+    """Onde está a hora: a primeira palavra com cara de hora (17:00, 8h, 8h30) ou depois de 'às'.
+
+    Número solto (como o '2' de 'tomar 2 comprimidos') só vale no começo ou depois de 'às'.
+    """
+    for i, palavra in enumerate(palavras):
+        if _HORA.match(palavra) is None:
+            continue
+        depois_de_as = i > 0 and palavras[i - 1].lower() in _PREPOSICOES_DE_HORA
+        if i == 0 or ":" in palavra or "h" in palavra.lower() or depois_de_as:
+            return i
+    return None
+
+
+def _quando(argumentos: list[str], agora: datetime, aceita_data: bool, todo_dia: bool = False) -> tuple[datetime, str]:
+    """Acha [data], a hora e o texto (a hora pode vir antes ou depois do texto).
+
+    Sem data, é hoje (ou amanhã, se a hora já passou). Em /diario e /rotina, 'todo dia' é tirado do texto.
+    """
     if not argumentos:
         raise ComandoInvalido("Faltou o horário e o texto.\n" + USO)
+    if not aceita_data and _data(argumentos[0], agora) is not None:
+        raise ComandoInvalido("Aqui não se usa data (é todo dia). Para uma data específica, use /lembrar.")
     dia = _data(argumentos[0], agora) if aceita_data else None
     resto = argumentos[1:] if dia is not None else argumentos
     if not resto:
         raise ComandoInvalido("Faltou o horário e o texto.\n" + USO)
-    horario = _hora(resto[0])
-    texto = " ".join(resto[1:]).strip()
+    posicao = _posicao_da_hora(resto)
+    if posicao is None:
+        raise ComandoInvalido("Não entendi a hora. Use 17:00, 17h ou 17h30.")
+    horario = _hora(resto[posicao])
+    inicio = posicao - 1 if posicao > 0 and resto[posicao - 1].lower() in _PREPOSICOES_DE_HORA else posicao
+    texto = " ".join([*resto[:inicio], *resto[posicao + 1 :]])
+    if todo_dia:
+        texto = _TODO_DIA.sub("", texto)
+    texto = " ".join(texto.split())
     if not texto:
         raise ComandoInvalido("Faltou o texto do lembrete.")
     explicito = dia is not None
@@ -139,10 +169,10 @@ def _tratar(sessao: Session, anonimizador: Anonimizador, limpo: str, agora: date
         quando, conteudo = _quando(argumentos, agora, aceita_data=True)
         return _criar(sessao, anonimizador, agora, quando, conteudo)
     if primeiro == "/diario":
-        quando, conteudo = _quando(argumentos, agora, aceita_data=False)
+        quando, conteudo = _quando(argumentos, agora, aceita_data=False, todo_dia=True)
         return _criar(sessao, anonimizador, agora, quando, conteudo, repete_diario=True)
     if primeiro == "/rotina":
-        quando, conteudo = _quando(argumentos, agora, aceita_data=False)
+        quando, conteudo = _quando(argumentos, agora, aceita_data=False, todo_dia=True)
         return _criar(sessao, anonimizador, agora, quando, conteudo, repete_diario=True, exige_confirmacao=True)
     if primeiro in ("/lista", "/lembretes"):
         return _lista(sessao)

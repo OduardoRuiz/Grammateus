@@ -247,7 +247,7 @@ def test_diario_e_rotina(sessao):
 
 
 def test_diario_nao_aceita_data(sessao):
-    assert "Não entendi a hora" in _cmd(sessao, "/diario amanhã 7:00 x")
+    assert "não se usa data" in _cmd(sessao, "/diario amanhã 7:00 x")
 
 
 def test_lista_e_cancelar(sessao):
@@ -430,8 +430,67 @@ def test_data_de_hoje_sem_ano_com_hora_passada_nao_pula_um_ano(sessao):
 
 
 def test_rotina_nao_aceita_data(sessao):
-    assert "Não entendi a hora" in _cmd(sessao, "/rotina amanhã 7:00 x")
+    assert "não se usa data" in _cmd(sessao, "/rotina amanhã 7:00 x")
 
 
 def test_natural_no_exato_minuto_atual_vai_para_amanha(sessao):
     assert "18/12 10:00" in _cmd(sessao, "me lembre de algo às 10h")
+
+
+# ---------- hora em qualquer lugar da frase (o que falhou no uso real) ----------
+
+
+@pytest.mark.parametrize(
+    "entrada",
+    [
+        "/rotina remédio todos os dias as 8h00",
+        "/rotina remédio todos os dias as 8h",
+        "/rotina remédio todos os dias as 8:00",
+        "/rotina remédio todo dia às 8h",
+        "/rotina 8:00 remédio",
+        "/rotina remédio 8h",
+        "/rotina às 8h remédio diariamente",
+    ],
+)
+def test_rotina_aceita_a_hora_em_qualquer_lugar(sessao, entrada):
+    assert "Agendado" in _cmd(sessao, entrada)
+    item = agenda.listar(sessao)[0]
+    assert item.texto == "remédio" and (item.repete_diario, item.exige_confirmacao) == (True, True)
+    assert item.proximo_em == datetime(2026, 12, 18, 8, 0)
+
+
+def test_hora_depois_do_texto_em_lembrar_e_diario(sessao):
+    assert "17/12 17:00" in _cmd(sessao, "/lembrar tirar o lixo às 17h")
+    assert "18/12 07:00" in _cmd(sessao, "/diario alongar as 7h")
+    assert "18/12 09:00" in _cmd(sessao, "/lembrar amanhã pagar a conta 9h")
+    assert [x.texto for x in sorted(agenda.listar(sessao), key=lambda x: x.id)] == ["tirar o lixo", "alongar", "pagar a conta"]
+
+
+def test_numero_solto_no_texto_nao_vira_hora(sessao):
+    assert "Não entendi a hora" in _cmd(sessao, "/lembrar tomar 2 comprimidos")
+    assert "17/12 17:00" in _cmd(sessao, "/lembrar tomar 2 comprimidos às 17")  # depois de 'às' vale
+    assert agenda.listar(sessao)[0].texto == "tomar 2 comprimidos"
+
+
+def test_so_a_hora_sem_texto_e_texto_so_de_todo_dia(sessao):
+    assert "Faltou o texto" in _cmd(sessao, "/rotina às 8h")
+    assert "Faltou o texto" in _cmd(sessao, "/rotina todos os dias 8h")
+    assert agenda.listar(sessao) == []
+
+
+def test_numero_solto_vale_no_comeco_ou_depois_de_as(sessao):
+    assert "17/12 17:00" in _cmd(sessao, "/lembrar 17 tirar lixo")  # no começo
+    assert "18/12 08:00" in _cmd(sessao, "/lembrar às 8 comprar pão")  # depois de 'às', mesmo no meio
+    assert [x.texto for x in sorted(agenda.listar(sessao), key=lambda x: x.id)] == ["tirar lixo", "comprar pão"]
+
+
+def test_palavra_a_no_fim_do_texto_nao_e_tirada_quando_a_hora_esta_no_comeco(sessao):
+    _cmd(sessao, "/lembrar 17:00 tomar vitamina a")
+    assert agenda.listar(sessao)[0].texto == "tomar vitamina a"
+
+
+def test_todo_dia_so_sai_do_texto_em_diario_e_rotina(sessao):
+    _cmd(sessao, "/lembrar 17:00 ligar todo dia")
+    _cmd(sessao, "/diario 7:00 alongar todo dia")
+    _cmd(sessao, "/rotina 8:00 remédio todos os dias")
+    assert [x.texto for x in sorted(agenda.listar(sessao), key=lambda x: x.id)] == ["ligar todo dia", "alongar", "remédio"]
