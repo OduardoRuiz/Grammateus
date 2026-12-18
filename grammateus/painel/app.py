@@ -25,8 +25,9 @@ from grammateus.modulos.financeiro.ferramentas import FERRAMENTAS
 from grammateus.modulos.financeiro.servicos import categorias
 from grammateus.modulos.financeiro.servicos.consultas import meses_com_dados, periodo_do_mes
 from grammateus.modulos.financeiro.servicos.orcamento import LimiteNaoDefinido
-from grammateus.nucleo.anonimizador import AnonimizacaoErro
+from grammateus.nucleo.anonimizador import AnonimizacaoErro, Anonimizador
 from grammateus.painel.acesso import instalar_acesso
+from grammateus.painel.tarefas import instalar_tarefas
 from grammateus.nucleo.chat import MAX_TEXTO, Chat, RespostaChat, Turno
 from grammateus.nucleo.config import Configuracao
 from grammateus.nucleo.contexto import Contexto
@@ -147,6 +148,7 @@ def criar_app(
     exigir_acesso: bool = False,
     agora: Callable[[], datetime] | None = None,
     epoch: Callable[[], float] = time.time,
+    anonimizador: Anonimizador | None = None,
 ) -> FastAPI:
     """Monta o painel. 'hoje' é injetado (os testes fixam a data). Sem 'chat', a aba fica indisponível.
 
@@ -251,6 +253,8 @@ def criar_app(
     def api_chat_cancelar(entrada: TokenEntrada) -> dict[str, Any]:
         """O dono desistiu do pedido."""
         return _resposta_do_chat(_chat_ou_erro().cancelar(entrada.token))
+
+    instalar_tarefas(app, fabrica, agora or config.agora_local, anonimizador)
 
     @app.get("/", include_in_schema=False)
     def pagina() -> FileResponse:

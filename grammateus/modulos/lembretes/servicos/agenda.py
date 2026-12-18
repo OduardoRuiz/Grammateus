@@ -29,6 +29,8 @@ class LembreteInvalido(ErroDeNegocio):
 class LembreteNaoEncontrado(ErroDeNegocio):
     """Não existe lembrete ativo com esse número."""
 
+    status_http = 404
+
 
 class LimiteDeLembretes(ErroDeNegocio):
     """Já há lembretes ativos demais."""

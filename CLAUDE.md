@@ -250,7 +250,11 @@ Próximos passos, todos do dono ou que exigem o dono:
    fuso configurável por `FUSO_HORARIO` (padrão America/Sao_Paulo; dependência `tzdata`); aviso atrasado sai uma vez quando o bot volta. Só o Telegram tem essas
    ferramentas (o chat do painel não). Fica para depois: fuso configurável, painel para editar lembretes.
 
-9. A FAZER (definido com o dono em 18/12/2026, ainda NÃO implementado): o painel vira o centro de controle
+9. EM ANDAMENTO (18/12/2026): FEITOS (a) esqueleto com abas por módulo e a camada segura de rotas que gravam (JSON,
+   mesma origem, `confirmado: true`) e (b) aba Tarefas e lembretes, com tabela `tarefas` própria (ligada ao lembrete
+   quando tem dia e hora); cobrança das atrasadas pelo Telegram: 1 mensagem por dia, 8h–21h, até 3 por tarefa
+   (valores ajustáveis em `servicos/tarefas.py`). FALTAM (c) limite e metas, (d) categorias e fixos, (e) contratos.
+   Plano original: o painel vira o centro de controle
    "Grammateus"; cada módulo é uma aba com o seu nome (Finanças, Tarefas e lembretes, Contratos, Ajustes).
    Uso igual no celular e no PC (layout adaptável), aberto pelo Tailscale. Decisões:
    - Tarefas e lembretes (inspirado no Google Tarefas): tarefa pode NÃO ter horário (só fica na lista);
