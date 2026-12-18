@@ -9,7 +9,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from grammateus.modulos.financeiro.esquemas import ComparacaoMes, GastoFixo, MesComparado, NomeTotal, Periodo
-from grammateus.modulos.financeiro.servicos import categorias, comparativos, consultas, orcamento, recorrentes
+from grammateus.modulos.financeiro.servicos import categorias, comparativos, consultas, orcamento, projecao, recorrentes
 from grammateus.modulos.financeiro.servicos.formato import formatar_reais
 from grammateus.nucleo.contexto import Contexto
 from grammateus.nucleo.ferramentas import Ferramenta, RegistroFerramentas
@@ -197,6 +197,41 @@ def _quanto_posso_gastar(contexto: Contexto, args: ArgsSemParametros) -> dict[st
     }
 
 
+def _projecao_de_gastos(contexto: Contexto, args: ArgsSemParametros) -> dict[str, Any]:
+    """Projeção dos próximos 6 meses: gastos cadastrados + fatura do cartão. Só totais, sem descrições."""
+    p = projecao.projetar(contexto.sessao, contexto.hoje, contexto.config.dia_fechamento_cartao)
+    chaves = {"pontual": "gastos_pontuais", "mensal": "gastos_mensais", "fatura": "fatura_do_cartao",
+              "fatura_estimada": "fatura_do_cartao"}  # fmt: skip
+    meses = []
+    for m in p.meses:
+        soma = dict.fromkeys(set(chaves.values()), 0)
+        for item in m.itens:
+            soma[chaves[item.origem]] += item.valor_centavos
+        meses.append(
+            {
+                "mes": f"{m.ano:04d}-{m.mes:02d}",
+                "total": _dinheiro(m.total_centavos),
+                "gastos_pontuais": _dinheiro(soma["gastos_pontuais"]),
+                "gastos_mensais": _dinheiro(soma["gastos_mensais"]),
+                "fatura_do_cartao": _dinheiro(soma["fatura_do_cartao"]),
+                "fatura_e_estimativa": any(i.origem == "fatura_estimada" for i in m.itens),
+            }
+        )
+    return {
+        "hoje": contexto.hoje.isoformat(),
+        "fatura_aberta": {
+            "gasto_ate_hoje": _dinheiro(p.fatura_aberta.gasto_ate_hoje_centavos),
+            "fecha_em": p.fatura_aberta.fecha_em.isoformat(),
+        },
+        "meses": meses,
+        "aviso": (
+            "Projeção: soma dos gastos que o dono cadastrou (pontuais e mensais) e da fatura do cartão. A fatura "
+            "aberta conta no mês em que fecha; nos meses seguintes é uma estimativa (média das últimas faturas). "
+            "Não inclui os gastos fixos detectados, nem parcelas. Não é garantia nem aconselhamento financeiro."
+        ),
+    }
+
+
 def _gastos_fixos(contexto: Contexto, args: ArgsSemParametros) -> dict[str, Any]:
     """Os gastos fixos detectados no mês de hoje e quais ainda faltam pagar."""
     fixos = recorrentes.detectar_fixos(contexto.sessao, contexto.hoje)
@@ -304,6 +339,15 @@ FERRAMENTAS = (
         ),
         argumentos=ArgsSemParametros,
         funcao=_quanto_posso_gastar,
+    ),
+    Ferramenta(
+        nome="projecao_de_gastos",
+        descricao=(
+            "Projeção dos próximos meses: gastos pontuais e mensais que o dono cadastrou mais a fatura do cartão "
+            "(aberta e estimada). Use para 'quanto vou gastar nos próximos meses?' e 'como fica janeiro?'."
+        ),
+        argumentos=ArgsSemParametros,
+        funcao=_projecao_de_gastos,
     ),
     Ferramenta(
         nome="gastos_fixos",

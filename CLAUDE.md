@@ -432,6 +432,8 @@ Próximos passos, todos do dono ou que exigem o dono:
    cadastra no painel (descrição anonimizada, valor, data ou dia do mês; mês curto usa o último dia) e a fatura do cartão:
    a ABERTA (compras desde o último fechamento) entra no mês em que fecha; nos meses seguintes entra a ESTIMATIVA (média das
    últimas 3 faturas fechadas com compras; sem histórico, fica de fora). No mês de hoje só contam gastos de hoje em diante.
+   Tambem como ferramenta da IA `projecao_de_gastos` (chat do painel e Telegram; so totais por mes e por origem, sem as
+   descricoes dos gastos cadastrados, por ser canal agregado).
    Ainda NAO entra: fixos detectados automaticamente (só os cadastrados), parcelas, vencimento da fatura (a fatura conta no
    mês do FECHAMENTO, não do pagamento), comparação com o limite do mês.
 

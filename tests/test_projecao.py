@@ -325,3 +325,41 @@ def test_mensais_ficam_em_ordem_do_dia_e_nao_do_cadastro(sessao):
     _cad(sessao, descricao="tarde", tipo="mensal", data=None, dia_do_mes=20)
     _cad(sessao, descricao="cedo", tipo="mensal", data=None, dia_do_mes=9)
     assert [g.descricao for g in projecao.cadastrados(sessao)] == ["cedo", "tarde"]
+
+
+# ---- ferramenta da IA (chat do painel e Telegram) ----
+
+def _ferramenta(sessao, dia=3, hoje=HOJE):
+    from grammateus.modulos.financeiro import ferramentas
+    from grammateus.nucleo.contexto import Contexto
+    from grammateus.nucleo.ferramentas import RegistroFerramentas
+
+    registro = RegistroFerramentas()
+    ferramentas.registrar_ferramentas(registro)
+    config = Configuracao(_env_file=None, pasta_dados=Path("C:/x"), dia_fechamento_cartao=dia)
+    return registro.executar("projecao_de_gastos", {}, Contexto(sessao=sessao, hoje=hoje, config=config))
+
+
+def test_ferramenta_traz_so_totais_por_origem_sem_descricoes(sessao):
+    _com_faturas(sessao)
+    _cad(sessao, descricao="IPVA do carro", valor_centavos=35000, data=date(2026, 12, 20))
+    _cad(sessao, descricao="Aluguel", valor_centavos=100000, tipo="mensal", data=None, dia_do_mes=10)
+    r = _ferramenta(sessao)
+    assert "IPVA" not in str(r) and "Aluguel" not in str(r)
+    dez, jan, fev = r["meses"][:3]
+    assert dez["mes"] == "2026-12" and dez["gastos_pontuais"]["centavos"] == 35000 and dez["gastos_mensais"]["centavos"] == 0
+    assert jan["fatura_do_cartao"]["centavos"] == 15000 and jan["fatura_e_estimativa"] is False
+    assert jan["gastos_mensais"]["centavos"] == 100000 and jan["total"]["centavos"] == 115000
+    assert fev["fatura_do_cartao"]["centavos"] == 20000 and fev["fatura_e_estimativa"] is True
+    assert r["fatura_aberta"]["fecha_em"] == "2027-01-03" and r["hoje"] == "2026-12-15"
+    assert len(r["meses"]) == 6 and "garantia" in r["aviso"]
+
+
+def test_ferramenta_usa_o_dia_de_fechamento_da_configuracao(sessao):
+    assert _ferramenta(sessao, dia=20)["fatura_aberta"]["fecha_em"] == "2026-12-20"
+
+
+def test_telegram_tem_a_projecao_agregada():
+    from grammateus.canais.telegram import registro_agregado
+
+    assert "projecao_de_gastos" in {d["function"]["name"] for d in registro_agregado().descricoes()}
