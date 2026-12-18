@@ -12,6 +12,7 @@
   <script src="/estaticos/painel.js" defer></script>
   <script src="/estaticos/chat.js" defer></script>
   <script src="/estaticos/tarefas.js" defer></script>
+  <script src="/estaticos/upload.js" defer></script>
   <script src="/estaticos/abas.js" defer></script>
 </head>
 <body>
@@ -78,7 +79,27 @@
     <p class="aviso">Em construção: aqui ficam os contratos.</p>
   </section>
   <section id="ajustes" class="modulo" data-secao="ajustes" hidden aria-label="Ajustes">
-    <p class="aviso">Em construção: aqui ficam os ajustes (limite do mês, categorias e fixos).</p>
+    <h2 class="subtitulo">Importar arquivo</h2>
+    <p class="dica">Extrato (OFX), fatura do cartão (xlsx) ou contrato (PDF, MD ou TXT). O arquivo é lido na memória,
+      anonimizado e descartado: o original não fica guardado. Você vê uma prévia antes de gravar. Depois, apague o
+      original dos Downloads (o sistema nunca apaga).</p>
+    <form id="upload-form" class="form-linha" autocomplete="off">
+      <input id="upload-arquivo" type="file" accept=".ofx,.xlsx,.pdf,.md,.txt" aria-label="Arquivo" required>
+      <span id="upload-contrato" class="form-linha" hidden>
+        <input id="upload-apelido" type="text" maxlength="40" pattern="[a-z0-9_]{2,40}" placeholder="apelido (ex.: plano_saude)" aria-label="Apelido do contrato">
+        <input id="upload-tipo" type="text" maxlength="40" placeholder="tipo (ex.: plano de saúde)" aria-label="Tipo do contrato">
+      </span>
+      <button id="upload-enviar" type="submit">Ver prévia</button>
+    </form>
+    <p id="upload-erro" class="erro" role="alert" hidden></p>
+    <div id="upload-previa" class="previa" hidden>
+      <ul id="upload-previa-lista" class="previa-lista"></ul>
+      <div class="form-linha">
+        <button id="upload-confirmar" type="button" class="primario">Confirmar e gravar</button>
+        <button id="upload-cancelar" type="button" class="mini">Cancelar</button>
+      </div>
+    </div>
+    <p id="upload-resultado" class="dica" hidden></p>
   </section>
   <footer class="rodape">
     As categorias são automáticas e podem errar. Apoio ao controle de gastos,

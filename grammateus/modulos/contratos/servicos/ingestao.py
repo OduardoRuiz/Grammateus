@@ -9,6 +9,7 @@ import hashlib
 import json
 import re
 from array import array
+from dataclasses import dataclass
 from datetime import date
 
 from pydantic import ValidationError
@@ -18,7 +19,7 @@ from sqlalchemy.orm import Session
 from grammateus.modulos.contratos.esquemas import Ficha, ResultadoImportacaoContrato
 from grammateus.modulos.contratos.modelos import Contrato, Trecho
 from grammateus.modulos.contratos.servicos.leitura import ler_contrato
-from grammateus.modulos.contratos.servicos.trechos import dividir
+from grammateus.modulos.contratos.servicos.trechos import TrechoNovo, dividir
 from grammateus.nucleo.anonimizador import Anonimizador
 from grammateus.nucleo.embeddings import ClienteEmbeddings
 from grammateus.nucleo.erros import ErroDeNegocio
@@ -90,6 +91,55 @@ def extrair_ficha(llm: ClienteLLM, texto_anonimizado: str) -> Ficha:
         raise FichaInvalida("A ficha da IA tem campos inválidos: " + ", ".join(campos) + ".") from None
 
 
+@dataclass
+class PreparoContrato:
+    """Contrato lido e ANONIMIZADO, pronto para a ficha e o banco. Não guarda o original, só o hash."""
+
+    apelido: str
+    tipo: str
+    sha: str
+    texto: str
+    trechos: list[TrechoNovo]
+
+
+def preparar_contrato(
+    sessao: Session, anonimizador: Anonimizador, conteudo: bytes, extensao: str, apelido: str, tipo: str
+) -> PreparoContrato:
+    """Valida, lê e anonimiza (nada vai para a IA nem para o banco). Falha antes de tudo se algo estiver errado."""
+    if not PADRAO_APELIDO.match(apelido):
+        raise ApelidoInvalido("O apelido deve ter 2 a 40 letras minúsculas, números ou _.")
+    if not tipo.strip() or len(tipo) > 40:
+        raise ApelidoInvalido("Informe o tipo do contrato (até 40 caracteres).")
+    hash_original = hashlib.sha256(conteudo).hexdigest()
+    if sessao.scalar(select(Contrato.id).where((Contrato.sha256 == hash_original) | (Contrato.apelido == apelido))):
+        raise ContratoJaImportado("Este arquivo já foi importado, ou o apelido já está em uso.")
+    texto = anonimizador.anonimizar(ler_contrato(conteudo, extensao))
+    trechos = dividir(texto)
+    if not trechos:
+        raise FichaInvalida("Não sobrou texto para guardar.")
+    return PreparoContrato(apelido, tipo.strip(), hash_original, texto, trechos)
+
+
+def gravar_contrato(
+    sessao: Session, preparo: PreparoContrato, llm: ClienteLLM, embedder: ClienteEmbeddings | None, hoje: date
+) -> ResultadoImportacaoContrato:
+    """Pede a ficha e os embeddings (só o texto anonimizado sai) e grava. Não dá commit."""
+    ficha = extrair_ficha(llm, preparo.texto)
+    vetores = embedder.vetores([t.texto for t in preparo.trechos]) if embedder else None
+    if vetores is not None and len(vetores) != len(preparo.trechos):
+        raise FichaInvalida("Os embeddings vieram em quantidade errada.")
+    contrato = Contrato(
+        apelido=preparo.apelido, tipo=preparo.tipo, sha256=preparo.sha, importado_em=hoje,
+        ficha_json=ficha.model_dump_json(), ficha_revisada=False,
+    )  # fmt: skip
+    sessao.add(contrato)
+    sessao.flush()
+    for ordem, trecho in enumerate(preparo.trechos):
+        vetor = empacotar_vetor(vetores[ordem]) if vetores else None
+        sessao.add(Trecho(contrato_id=contrato.id, ordem=ordem, clausula=trecho.clausula, texto=trecho.texto, embedding=vetor))
+    return ResultadoImportacaoContrato(apelido=preparo.apelido, trechos=len(preparo.trechos), com_embeddings=vetores is not None)
+
+
 def importar_contrato(
     sessao: Session,
     anonimizador: Anonimizador,
@@ -102,28 +152,5 @@ def importar_contrato(
     hoje: date,
 ) -> ResultadoImportacaoContrato:
     """Importa o contrato. Não dá commit: quem chama decide (e desfaz tudo se algo falhar)."""
-    if not PADRAO_APELIDO.match(apelido):
-        raise ApelidoInvalido("O apelido deve ter 2 a 40 letras minúsculas, números ou _.")
-    if not tipo.strip() or len(tipo) > 40:
-        raise ApelidoInvalido("Informe o tipo do contrato (até 40 caracteres).")
-    hash_original = hashlib.sha256(conteudo).hexdigest()
-    if sessao.scalar(select(Contrato.id).where((Contrato.sha256 == hash_original) | (Contrato.apelido == apelido))):
-        raise ContratoJaImportado("Este arquivo já foi importado, ou o apelido já está em uso.")
-    texto = anonimizador.anonimizar(ler_contrato(conteudo, extensao))
-    trechos = dividir(texto)
-    if not trechos:
-        raise FichaInvalida("Não sobrou texto para guardar.")
-    ficha = extrair_ficha(llm, texto)
-    vetores = embedder.vetores([t.texto for t in trechos]) if embedder else None
-    if vetores is not None and len(vetores) != len(trechos):
-        raise FichaInvalida("Os embeddings vieram em quantidade errada.")
-    contrato = Contrato(
-        apelido=apelido, tipo=tipo.strip(), sha256=hash_original, importado_em=hoje,
-        ficha_json=ficha.model_dump_json(), ficha_revisada=False,
-    )  # fmt: skip
-    sessao.add(contrato)
-    sessao.flush()
-    for ordem, trecho in enumerate(trechos):
-        vetor = empacotar_vetor(vetores[ordem]) if vetores else None
-        sessao.add(Trecho(contrato_id=contrato.id, ordem=ordem, clausula=trecho.clausula, texto=trecho.texto, embedding=vetor))
-    return ResultadoImportacaoContrato(apelido=apelido, trechos=len(trechos), com_embeddings=vetores is not None)
+    preparo = preparar_contrato(sessao, anonimizador, conteudo, extensao, apelido, tipo)
+    return gravar_contrato(sessao, preparo, llm, embedder, hoje)

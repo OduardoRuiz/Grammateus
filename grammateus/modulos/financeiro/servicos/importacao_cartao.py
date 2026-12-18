@@ -10,8 +10,9 @@ from grammateus.modulos.financeiro.esquemas import TransacaoLida
 from grammateus.modulos.financeiro.modelos import TIPO_CARTAO
 from grammateus.modulos.financeiro.servicos.importacao import (
     ArquivoJaImportado,
+    PreparoExtrato,
     ResultadoImportacao,
-    gravar_linhas,
+    gravar_preparo,
     ja_importado,
     preparar_linhas,
 )
@@ -42,10 +43,8 @@ def _separar_compra(descricao: str, valor_centavos: int) -> tuple[str, str | Non
     return operacao, descricao.upper()  # o leitor já juntou os espaços repetidos
 
 
-def importar_fatura(
-    sessao: Session, anonimizador: Anonimizador, conteudo: bytes, hoje: date
-) -> ResultadoImportacao:
-    """Importa a fatura. Quem chama faz o commit (ou o rollback, se der erro)."""
+def preparar_fatura(sessao: Session, anonimizador: Anonimizador, conteudo: bytes) -> PreparoExtrato:
+    """Lê e anonimiza a fatura (nada é gravado). Confere a soma com o Subtotal impresso."""
     sha = hashlib.sha256(conteudo).hexdigest()
     if ja_importado(sessao, sha):
         raise ArquivoJaImportado("Este arquivo já foi importado.")
@@ -57,4 +56,11 @@ def importar_fatura(
     if fatura.subtotal_centavos is not None and sum(g.valor_centavos for g in gastos) != fatura.subtotal_centavos:
         raise SubtotalNaoBate("A soma dos lançamentos não bate com o Subtotal da fatura. Nada foi gravado.")
     linhas = preparar_linhas(gastos, anonimizador, _separar_compra)  # qualquer vazamento aborta aqui
-    return gravar_linhas(sessao, rotulo, TIPO_CARTAO, linhas, sha, hoje)
+    return PreparoExtrato(rotulo, TIPO_CARTAO, linhas, sha)
+
+
+def importar_fatura(
+    sessao: Session, anonimizador: Anonimizador, conteudo: bytes, hoje: date
+) -> ResultadoImportacao:
+    """Importa a fatura. Quem chama faz o commit (ou o rollback, se der erro)."""
+    return gravar_preparo(sessao, preparar_fatura(sessao, anonimizador, conteudo), hoje)

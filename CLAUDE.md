@@ -65,7 +65,7 @@ inevitável. Decisões já tomadas:
      cada uma no `.env` (ex.: `ANON__NOME_MAE=Maria+Souza`; marcador `[NOME MAE]`). Já funciona hoje, sem código novo.
 3. **Os originais** (PDF, CSV) ficam fora do repositório e no .gitignore.
    Só entram numa pasta de entrada (`PASTA_DADOS/entrada/`), que é a única que o
-   anonimizador lê. Depois de importar e de EU revisar a ficha e o texto
+   anonimizador lê, ou na MEMÓRIA, via upload autenticado no painel (nunca vai para o disco). Depois de importar e de EU revisar a ficha e o texto
    anonimizado, EU apago o original (inclusive lixeira, Downloads e nuvem). O
    sistema nunca apaga original sozinho e nunca lê um depois da importação.
    Só os dados anonimizados ficam no banco. O banco guarda apelido, tipo, data e
@@ -305,7 +305,7 @@ Próximos passos, todos do dono ou que exigem o dono:
    - Testes obrigatórios: senha errada, código errado/reutilizado/fora da janela, sessão vencida, cookie
      adulterado, rota sem login (401), bloqueio por tentativas, e que nada sensível aparece em log.
 
-11. A FAZER (definido com o dono em 18/12/2026, NÃO implementado): upload de arquivos pelo painel, com
+11. FEITO em 18/12/2026 (aba Ajustes; `grammateus/painel/upload.py`, `nucleo/pendencias.py`, `nucleo/tipo_de_arquivo.py`; corpo binário `application/octet-stream` só na rota `/api/upload/previa`, metadados do contrato em cabeçalhos; prévia = `preparar_*`/`previa_extrato`, gravar = `gravar_preparo`/`gravar_contrato`): upload de arquivos pelo painel, com
    ingestão automática. Depende do login (item 10) e da camada segura de rotas que gravam (item 9a). Decisões:
    - Tipos aceitos: extrato OFX, fatura do cartão (xlsx do Itaú) e contratos (PDF/MD/TXT). CSV fica de fora
      (não existe importador de CSV; seria etapa própria, e precisa ver as colunas). O tipo é reconhecido

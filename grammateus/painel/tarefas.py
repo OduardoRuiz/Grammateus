@@ -18,18 +18,9 @@ from grammateus.modulos.tarefas.servicos import tarefas
 from grammateus.modulos.tarefas.servicos.tarefas import TarefaVista
 from grammateus.nucleo.anonimizador import AnonimizacaoErro, Anonimizador
 from grammateus.nucleo.erros import ErroDeNegocio
+from grammateus.painel.erros import AnonimizacaoIndisponivel, TextoBloqueado
 
 MAX_DIGITADO = 200  # teto do que o navegador manda; o serviço corta de verdade em 80
-
-
-class AnonimizacaoIndisponivel(ErroDeNegocio):
-    """Sem valores ANON__ no .env não dá para gravar texto digitado."""
-
-    status_http = 503
-
-
-class TextoBloqueado(ErroDeNegocio):
-    """A anonimização barrou o texto (falha fechada): nada foi gravado."""
 
 
 class Gravacao(BaseModel):

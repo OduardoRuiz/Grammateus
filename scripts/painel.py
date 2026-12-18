@@ -60,13 +60,21 @@ def _ler_argumentos(argumentos: list[str]) -> tuple[bool, int]:
     return demo, porta
 
 
+def _llm_da_configuracao(config: Configuracao, llm: ClienteLLM | None = None) -> ClienteLLM | None:
+    """O cliente da IA (o dado, para os testes, ou o da Mistral), ou None se falta a chave."""
+    if llm is not None:
+        return llm
+    try:
+        return ClienteMistral.da_configuracao(config)
+    except LLMNaoConfigurado:
+        return None
+
+
 def montar_chat(config: Configuracao, demo: bool, llm: ClienteLLM | None = None) -> tuple[Chat | None, str | None]:
     """Cria o chat, ou explica em uma frase por que ele não está disponível."""
+    llm = _llm_da_configuracao(config, llm)
     if llm is None:
-        try:
-            llm = ClienteMistral.da_configuracao(config)
-        except LLMNaoConfigurado:
-            return None, "Chat desligado: falta definir MISTRAL_CHAVE_API no .env."
+        return None, "Chat desligado: falta definir MISTRAL_CHAVE_API no .env."
     anonimizador = Anonimizador(config.anon) if config.anon else None
     if anonimizador is None and not demo:
         return None, "Chat desligado: defina os valores ANON__ no .env para anonimizar as perguntas."
@@ -110,6 +118,7 @@ def preparar(
         embeddings=embeddings or _embeddings(config),
         hoje=config.hoje_local,
         anonimizador=Anonimizador(config.anon) if config.anon else (Anonimizador(ANON_DA_DEMO) if demo else None),
+        llm=_llm_da_configuracao(config, llm),
         exigir_acesso=not demo,  # demonstração (dados falsos, só local) abre sem login; o banco real nunca
     )
     return app, porta
