@@ -221,7 +221,16 @@ conferir se existe wheel para armv7 antes de propor. Python 3.12 na caixa, via
    e cancelamento, e RAG com citação de cláusula.
 9. Telegram como atalho com respostas agregadas (opcional, por último).
 
-## Onde paramos (17/12/2026) e próximos passos
+## Onde paramos (18/12/2026, fim do dia) e próximos passos
+Desde 17/12 ficaram prontos e testados com dados FALSOS (suíte: 1428 testes; mutação em cada módulo novo, só
+sobreviventes equivalentes): migração de esquema do banco (16), login com senha + 2FA (10, 1ª fase), painel com abas
+(Finanças, Chat, Tarefas e lembretes, Contratos, Ajustes), tarefas com cobrança pelo Telegram (9b), upload de
+extrato/fatura/contrato com prévia (11), limite do mês editável e aba Contratos com aprovação da ficha (9c, 9e),
+teste manual da IA com a Mistral real (15; rodou 24/24 por ~US$ 0,09), avisos proativos (12), auditoria de dependências
+(17) e preparo da implantação (14). AINDA FALTAM: 9d (categorias e fixos editáveis no painel), metas por categoria,
+Face ID/passkey (10, 2ª fase), 13 (mentor completo), disco criptografado (estudo) e tudo o que exige o dono ou a caixa
+(lista abaixo). O texto antigo abaixo (17/12) segue válido para o que não foi mencionado aqui.
+
 Pronto e testado com dados FALSOS (nunca com a Mistral, o Telegram ou contratos reais): etapas 1 a 5,
 fatura do cartão, painel com gráficos, etapa 6 (LLM + chat com travas + aba de chat + botão de
 reclassificar com confirmação), etapa 7 (backup criptografado AES-256-GCM, `python -m scripts.backup`),
