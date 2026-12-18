@@ -18,6 +18,7 @@
   <script src="/estaticos/categorias.js" defer></script>
   <script src="/estaticos/metas.js" defer></script>
   <script src="/estaticos/projecao.js" defer></script>
+  <script src="/estaticos/mentor.js" defer></script>
   <script src="/estaticos/abas.js" defer></script>
 </head>
 <body>
@@ -62,6 +63,29 @@
     <p id="projecao-fatura" class="dica"></p>
     <p id="projecao-erro" class="erro" role="alert" hidden></p>
     <div id="projecao-meses"></div>
+    <h2 class="subtitulo">Boletos a pagar</h2>
+    <p class="dica">Digite o boleto (descrição, valor e vencimento). O Telegram avisa 3 dias antes, no dia e quando atrasar
+      (só valor e data). Ele entra na projeção do mês do vencimento; marque como pago quando pagar.</p>
+    <form id="boleto-form" class="form-linha" autocomplete="off">
+      <input id="boleto-descricao" type="text" maxlength="60" placeholder="descrição (ex.: escola)" aria-label="Descrição do boleto" required>
+      <input id="boleto-valor" type="text" inputmode="decimal" placeholder="valor (ex.: 350,00)" aria-label="Valor do boleto em reais" required>
+      <input id="boleto-vencimento" type="date" aria-label="Vencimento" required>
+      <button type="submit">Adicionar boleto</button>
+    </form>
+    <p id="boleto-erro" class="erro" role="alert" hidden></p>
+    <ul id="boleto-lista" class="lista"></ul>
+    <details id="boleto-pagos" class="historico" hidden>
+      <summary>Pagos nos últimos 60 dias</summary>
+      <ul id="boleto-pagos-lista" class="lista"></ul>
+    </details>
+    <h2 class="subtitulo">Assinaturas detectadas</h2>
+    <p class="dica">Cobranças pequenas que se repetem todo mês (3 dos últimos 4 meses, valor parecido, até R$ 300,00).
+      O código pode errar: confira no extrato.</p>
+    <ul id="assinatura-lista" class="lista"></ul>
+    <h2 class="subtitulo">Parcelas do cartão</h2>
+    <p class="dica">Compras parceladas com parcelas por vir (precisa da coluna Parcelamento na fatura). Supõe que a maior
+      parcela vista é a da fatura mais recente importada. Elas já estão dentro da estimativa da fatura.</p>
+    <ul id="parcela-lista" class="lista"></ul>
     <h2 class="subtitulo">Cadastrar gasto</h2>
     <form id="gasto-form" class="form-linha" autocomplete="off">
       <input id="gasto-descricao" type="text" maxlength="60" placeholder="descrição (ex.: IPVA)" aria-label="Descrição" required>

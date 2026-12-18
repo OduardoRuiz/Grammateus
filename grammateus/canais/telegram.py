@@ -37,7 +37,8 @@ from grammateus.nucleo.llm import ClienteLLM, LLMIndisponivel, LLMRespostaInvali
 registro_de_log = logging.getLogger(__name__)
 
 FERRAMENTAS_AGREGADAS = frozenset(
-    {"total_do_mes", "quanto_posso_gastar", "gastos_por_categoria", "comparar_com_meses_anteriores", "projecao_de_gastos", "padrao_de_gastos"}
+    {"total_do_mes", "quanto_posso_gastar", "gastos_por_categoria", "comparar_com_meses_anteriores", "projecao_de_gastos", "padrao_de_gastos",
+     "boletos_a_vencer"}
 )
 FERRAMENTAS_DE_CONTRATO = frozenset({"listar_contratos", "carencia_cumprida", "custo_cancelamento"})  # só datas e valores
 AVISO_DO_CANAL = (

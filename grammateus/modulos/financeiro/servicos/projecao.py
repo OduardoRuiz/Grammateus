@@ -1,7 +1,9 @@
-"""Projeção dos próximos meses: gastos que cadastrei + fatura do cartão.
+"""Projeção dos próximos meses: gastos que cadastrei, fixos detectados, boletos e fatura do cartão.
 
 Entram, mês a mês: (1) os gastos PONTUAIS cadastrados (numa data), (2) os MENSAIS cadastrados (todo mês, num dia;
-em mês curto vale o último dia) e (3) a fatura do cartão. A fatura aberta é o que já foi comprado desde o último
+em mês curto vale o último dia), (3) os FIXOS detectados (o dono tira o que a detecção errou; um fixo com o mesmo
+nome de um mensal cadastrado não conta em dobro), (4) os BOLETOS a pagar (atrasado conta no mês de hoje) e (5) a
+fatura do cartão. As parcelas do cartão NÃO somam (já estão na média das faturas): só mostram o peso. A fatura aberta é o que já foi comprado desde o último
 fechamento; ela entra no mês em que FECHA. Nos meses seguintes entra uma ESTIMATIVA: a média das últimas faturas
 fechadas que tiveram compras (se não houver, fica de fora). No mês de hoje só contam os gastos de hoje em diante
 (o que já passou está no extrato). Só o código calcula; 'hoje' é parâmetro.
@@ -22,7 +24,16 @@ from grammateus.modulos.financeiro.modelos import (
     GastoPlanejado,
     Transacao,
 )
+from grammateus.modulos.financeiro.servicos import boletos, parcelas
+from grammateus.modulos.financeiro.servicos.consultas import (
+    OPERACAO_FATURA,
+    palavras_normalizadas,
+    periodo_do_mes,
+    resumo_do_periodo,
+)
+from grammateus.modulos.financeiro.esquemas import Periodo
 from grammateus.modulos.financeiro.servicos.orcamento import LIMITE_MAXIMO_CENTAVOS
+from grammateus.modulos.financeiro.servicos.recorrentes import detectar_fixos
 from grammateus.nucleo.erros import ErroDeNegocio
 
 MESES_PROJETADOS = 6
@@ -45,7 +56,7 @@ class GastoNaoEncontrado(ErroDeNegocio):
 class ItemProjetado:
     """Uma linha da projeção. `data` é None na estimativa da fatura."""
 
-    origem: str  # pontual, mensal, fatura ou fatura_estimada
+    origem: str  # pontual, mensal, fixo, boleto, fatura ou fatura_estimada
     descricao: str
     valor_centavos: int
     data: date | None
@@ -56,6 +67,9 @@ class MesProjetado:
     ano: int
     mes: int
     itens: tuple[ItemProjetado, ...]
+    parcelas_centavos: int = 0  # peso das parcelas do cartão (já dentro da fatura; não soma no total)
+    previsto_centavos: int | None = None  # para comparar com o limite (só se há limite)
+    sobra_centavos: int | None = None  # limite - previsto
 
     @property
     def total_centavos(self) -> int:
@@ -76,6 +90,7 @@ class Projecao:
     fatura_aberta: FaturaAberta
     media_das_faturas_centavos: int | None
     meses: tuple[MesProjetado, ...]
+    limite_centavos: int | None = None
 
 
 def _somar_meses(ano: int, mes: int, n: int) -> tuple[int, int]:
@@ -178,11 +193,51 @@ def apagar(sessao: Session, gasto_id: int) -> None:
     sessao.flush()
 
 
-def projetar(sessao: Session, hoje: date, dia_fechamento: int, meses: int = MESES_PROJETADOS) -> Projecao:
-    """Projeta o mês de hoje e os seguintes (`meses` no total)."""
+def _fixos_do_mes(fixos, mensais: set[frozenset[str]], ano: int, mes: int, hoje: date) -> list[ItemProjetado]:
+    """Fixos detectados que cabem no mês: no mês de hoje só os que ainda faltam pagar."""
+    itens = []
+    for f in fixos:
+        if f.nome == OPERACAO_FATURA or frozenset(palavras_normalizadas(f.nome)) in mensais:
+            continue
+        quando = _dia_no_mes(ano, mes, f.dia_tipico)
+        if (ano, mes) == (hoje.year, hoje.month):
+            if not f.pendente:
+                continue
+            quando = max(quando, hoje)
+        itens.append(ItemProjetado("fixo", f.nome, f.valor_esperado_centavos, quando))
+    return itens
+
+
+def _boletos_do_mes(abertos, ano: int, mes: int, hoje: date) -> list[ItemProjetado]:
+    """Boletos a pagar no mês; os atrasados contam no mês de hoje."""
+    itens = []
+    for b in abertos:
+        atrasado = b.vencimento < hoje
+        if (ano, mes) == ((hoje.year, hoje.month) if atrasado else (b.vencimento.year, b.vencimento.month)):
+            itens.append(ItemProjetado("boleto", ("ATRASADO: " if atrasado else "") + b.descricao, b.valor_centavos, b.vencimento))
+    return itens
+
+
+def _previsto_para_o_limite(sessao: Session, hoje: date, mes: MesProjetado, media: int | None) -> int:
+    """Quanto o mês deve pesar para o limite: fora o cartão, mais o já gasto (mês de hoje) ou a média das faturas."""
+    sem_cartao = sum(i.valor_centavos for i in mes.itens if i.origem not in ("fatura", "fatura_estimada"))
+    if (mes.ano, mes.mes) == (hoje.year, hoje.month):
+        ate_hoje = periodo_do_mes(hoje.year, hoje.month)
+        return sem_cartao + resumo_do_periodo(sessao, Periodo(inicio=ate_hoje.inicio, fim=hoje)).saiu_total_centavos
+    return sem_cartao + (media or 0)
+
+
+def projetar(
+    sessao: Session, hoje: date, dia_fechamento: int, meses: int = MESES_PROJETADOS, limite_centavos: int | None = None
+) -> Projecao:
+    """Projeta o mês de hoje e os seguintes (`meses` no total). Com limite, diz quanto sobra em cada mês."""
     aberta = fatura_aberta(sessao, hoje, dia_fechamento)
     media = media_das_faturas(sessao, aberta, dia_fechamento)
     gastos = cadastrados(sessao)
+    mensais = {frozenset(palavras_normalizadas(g.descricao)) for g in gastos if g.tipo == TIPO_MENSAL}
+    fixos = detectar_fixos(sessao, hoje)
+    abertos = boletos.a_pagar(sessao)
+    pesos = parcelas.peso_por_mes(parcelas.em_andamento(sessao), meses + 1)
     resultado = []
     for n in range(meses):
         ano, mes = _somar_meses(hoje.year, hoje.month, n)
@@ -194,11 +249,21 @@ def projetar(sessao: Session, hoje: date, dia_fechamento: int, meses: int = MESE
                 quando = _dia_no_mes(ano, mes, g.dia_do_mes)
                 if quando >= hoje:
                     itens.append(ItemProjetado(TIPO_MENSAL, g.descricao, g.valor_centavos, quando))
+        itens += _fixos_do_mes(fixos, mensais, ano, mes, hoje)
+        itens += _boletos_do_mes(abertos, ano, mes, hoje)
         fecha = (aberta.fecha_em.year, aberta.fecha_em.month)
         if (ano, mes) == fecha:
             itens.append(ItemProjetado("fatura", "Fatura do cartão (aberta)", aberta.gasto_ate_hoje_centavos, aberta.fecha_em))
         elif (ano, mes) > fecha and media is not None:
             itens.append(ItemProjetado("fatura_estimada", "Fatura do cartão (estimativa)", media, None))
         itens.sort(key=lambda i: (i.data or date.max, i.descricao))
-        resultado.append(MesProjetado(ano, mes, tuple(itens)))
-    return Projecao(aberta, media, tuple(resultado))
+        indice = (ano * 12 + mes) - (fecha[0] * 12 + fecha[1])  # 0 = mês em que a fatura aberta fecha
+        peso = pesos[indice] if 0 <= indice < len(pesos) else 0
+        mes_projetado = MesProjetado(ano, mes, tuple(itens), parcelas_centavos=peso)
+        if limite_centavos is not None:
+            previsto = _previsto_para_o_limite(sessao, hoje, mes_projetado, media)
+            mes_projetado = MesProjetado(
+                ano, mes, tuple(itens), peso, previsto_centavos=previsto, sobra_centavos=limite_centavos - previsto
+            )
+        resultado.append(mes_projetado)
+    return Projecao(aberta, media, tuple(resultado), limite_centavos)

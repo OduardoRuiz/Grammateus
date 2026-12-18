@@ -80,14 +80,14 @@ def montar_xlsx(linhas: list[dict[str, object]]) -> bytes:
 
 
 def fatura_exemplo(
-    lancamentos: list[tuple[int, str, float]],
+    lancamentos: list[tuple],
     final: str = "7777",
     subtotal: float | None = None,
     nome: str = "Beltrano A T Souza",
 ) -> bytes:
     """Fatura com cabeçalho pessoal (nome, agência, conta) e a tabela de lançamentos.
 
-    lancamentos: (data como número do Excel, descrição, valor no sinal da planilha).
+    lancamentos: (data como número do Excel, descrição, valor no sinal da planilha[, parcelamento]).
     """
     linhas: list[dict[str, object]] = [
         {"B": "Nome", "C": nome},
@@ -99,8 +99,11 @@ def fatura_exemplo(
         {"B": "Lançamentos"},
         {_letra(i + 1): titulo for i, titulo in enumerate(CABECALHO) if titulo},
     ]
-    for data, descricao, valor in lancamentos:
-        linhas.append({"B": data, "C": descricao, "E": valor, "G": "Titular", "H": nome})
+    for data, descricao, valor, *parcelamento in lancamentos:  # 4º item opcional: texto da coluna Parcelamento
+        linha = {"B": data, "C": descricao, "E": valor, "G": "Titular", "H": nome}
+        if parcelamento:
+            linha["D"] = parcelamento[0]
+        linhas.append(linha)
     linhas.append({})
     if subtotal is not None:
         linhas.append({"D": "Subtotal", "E": subtotal})

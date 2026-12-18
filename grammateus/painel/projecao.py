@@ -12,7 +12,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import sessionmaker
 
-from grammateus.modulos.financeiro.servicos import projecao
+from grammateus.modulos.financeiro.servicos import orcamento, projecao
 from grammateus.modulos.financeiro.servicos.orcamento import LIMITE_MAXIMO_CENTAVOS
 from grammateus.nucleo.anonimizador import AnonimizacaoErro, Anonimizador
 from grammateus.nucleo.config import Configuracao
@@ -40,9 +40,10 @@ class GastoReferencia(BaseModel):
     confirmado: Literal[True]
 
 
-def _estado(fabrica: sessionmaker, hoje: date, dia_fechamento: int) -> dict[str, Any]:
+def _estado(fabrica: sessionmaker, hoje: date, dia_fechamento: int, limite_env: int | None) -> dict[str, Any]:
     with fabrica() as sessao:
-        p = projecao.projetar(sessao, hoje, dia_fechamento)
+        limite = orcamento.limite_em_uso(sessao, limite_env)
+        p = projecao.projetar(sessao, hoje, dia_fechamento, limite_centavos=limite)
         lista = projecao.cadastrados(sessao)
         gastos = [
             {
@@ -63,11 +64,15 @@ def _estado(fabrica: sessionmaker, hoje: date, dia_fechamento: int) -> dict[str,
             "gasto_ate_hoje_centavos": p.fatura_aberta.gasto_ate_hoje_centavos,
         },
         "media_das_faturas_centavos": p.media_das_faturas_centavos,
+        "limite_centavos": p.limite_centavos,
         "meses": [
             {
                 "ano": m.ano,
                 "mes": m.mes,
                 "total_centavos": m.total_centavos,
+                "parcelas_centavos": m.parcelas_centavos,
+                "previsto_centavos": m.previsto_centavos,
+                "sobra_centavos": m.sobra_centavos,
                 "itens": [
                     {
                         "origem": i.origem,
@@ -102,10 +107,11 @@ def instalar_projecao(
             raise TextoBloqueado("O texto foi bloqueado pela anonimização e não foi gravado.") from None
 
     dia = config.dia_fechamento_cartao
+    limite_env = config.limite_mensal_centavos
 
     @app.get("/api/projecao")
     def ler() -> dict[str, Any]:
-        return _estado(fabrica, hoje(), dia)
+        return _estado(fabrica, hoje(), dia, limite_env)
 
     @app.post("/api/projecao/gasto")
     def cadastrar(entrada: NovoGasto) -> dict[str, Any]:
@@ -119,7 +125,7 @@ def instalar_projecao(
             except ErroDeNegocio:
                 sessao.rollback()
                 raise
-        return _estado(fabrica, hoje(), dia)
+        return _estado(fabrica, hoje(), dia, limite_env)
 
     @app.post("/api/projecao/gasto/apagar")
     def apagar(entrada: GastoReferencia) -> dict[str, Any]:
@@ -130,4 +136,4 @@ def instalar_projecao(
             except ErroDeNegocio:
                 sessao.rollback()
                 raise
-        return _estado(fabrica, hoje(), dia)
+        return _estado(fabrica, hoje(), dia, limite_env)

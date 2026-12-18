@@ -106,7 +106,8 @@ def test_mensagem_sem_texto_e_comando(fabrica):
 def test_registro_so_tem_ferramentas_agregadas():
     nomes = {d["function"]["name"] for d in registro_agregado().descricoes()}
     assert nomes == set(FERRAMENTAS_AGREGADAS)
-    for proibida in ("maiores_gastos", "gastos_com", "com_quem_mais_gastei", "gastos_fixos", "reclassificar_categoria", "gastos_por_dia"):
+    for proibida in ("maiores_gastos", "gastos_com", "com_quem_mais_gastei", "gastos_fixos", "reclassificar_categoria", "gastos_por_dia",
+                     "assinaturas", "parcelas_do_cartao"):
         assert proibida not in nomes
 
 

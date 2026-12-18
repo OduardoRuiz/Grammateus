@@ -121,3 +121,15 @@ class Reclassificacao(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     nome: Mapped[str] = mapped_column(String(120), unique=True)  # contraparte, ou operação
     categoria: Mapped[str] = mapped_column(String(40))
+
+
+class Boleto(Base):
+    """Boleto ou conta com vencimento que o dono cadastrou. `pago_em` vazio = ainda a pagar."""
+
+    __tablename__ = "boletos"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    descricao: Mapped[str] = mapped_column(String(80))  # já anonimizada
+    valor_centavos: Mapped[int] = mapped_column(Integer)
+    vencimento: Mapped[date] = mapped_column(Date, index=True)
+    pago_em: Mapped[date | None] = mapped_column(Date, default=None)

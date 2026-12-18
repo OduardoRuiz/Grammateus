@@ -6,6 +6,7 @@ IA nem o painel inventam categoria nova. Para ajustar, edite CATEGORIAS e REGRAS
 """
 
 from collections import defaultdict
+from dataclasses import dataclass
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -190,3 +191,53 @@ def reclassificar(sessao: Session, nome: str, categoria: str) -> list[str]:
         else:
             atual.categoria = categoria
     return achados
+
+
+# Palavras genéricas demais para virar regra (aparecem em muitos nomes sem dizer o tipo do gasto).
+PALAVRAS_GENERICAS = frozenset({
+    "pix", "transf", "transferencia", "compra", "compras", "pagamento", "debito", "credito", "ltda", "eireli",
+    "comercio", "servicos", "servico", "brasil", "paulo", "cartao", "parc", "fatura", "paga", "saldo", "tarifa",
+    "loja", "lojas", "online", "digital", "grupo", "empresa", "pagto", "agencia", "banco",
+})  # fmt: skip
+MIN_PALAVRA_SUGERIDA = 4
+MAX_NOMES_NA_SUGESTAO = 5
+
+
+@dataclass(frozen=True)
+class SugestaoDeRegra:
+    """Uma palavra que poderia virar regra, e os OUTROS nomes que ela passaria a mover de categoria."""
+
+    palavra: str
+    categoria: str
+    nomes_afetados: tuple[str, ...]  # até MAX_NOMES_NA_SUGESTAO
+    total_afetados: int
+
+
+def sugerir_regra(sessao: Session, nomes_trocados: list[str], categoria: str) -> SugestaoDeRegra | None:
+    """Depois de trocar a categoria de um nome, propõe uma palavra-chave para os nomes parecidos. Só LÊ.
+
+    'Parecido' = outro nome que tem a mesma palavra. A palavra vem do nome trocado: a mais longa, com 4 letras ou
+    mais, que não seja genérica nem já esteja cadastrada. Só propõe se mudar a categoria de algum outro nome que
+    ainda não tem troca manual. Quem aplica a regra é o dono, com confirmação (`adicionar_regra`).
+    """
+    manuais = carregar_manuais(sessao)
+    regras = carregar_regras_do_dono(sessao)
+    candidatas: set[str] = set()
+    for nome in nomes_trocados:
+        candidatas |= {p for p in palavras_normalizadas(nome) if len(p) >= MIN_PALAVRA_SUGERIDA and p.isalpha()}
+    candidatas -= PALAVRAS_GENERICAS | set(regras)
+    linhas = sessao.execute(select(Transacao.operacao, Transacao.contraparte).distinct()).all()
+    for palavra in sorted(candidatas, key=lambda p: (-len(p), p)):
+        afetados = set()
+        for operacao, contraparte in linhas:
+            nome = _nome_do_lancamento(operacao, contraparte)
+            if nome in nomes_trocados or nome in manuais or palavra not in palavras_normalizadas(nome):
+                continue
+            if classificar(operacao, contraparte, manuais, {**regras, palavra: categoria}) != classificar(
+                operacao, contraparte, manuais, regras
+            ):
+                afetados.add(nome)
+        if afetados:
+            ordenados = tuple(sorted(afetados))
+            return SugestaoDeRegra(palavra, categoria, ordenados[:MAX_NOMES_NA_SUGESTAO], len(ordenados))
+    return None

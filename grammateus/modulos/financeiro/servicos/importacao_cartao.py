@@ -1,6 +1,7 @@
 """Importa a fatura do cartão (xlsx): confere o subtotal, anonimiza e não duplica lançamentos."""
 
 import hashlib
+import re
 import unicodedata
 from datetime import date
 
@@ -37,10 +38,14 @@ def _eh_pagamento_da_fatura(lida: TransacaoLida) -> bool:
     return lida.valor_centavos > 0 and texto.startswith("pagamento")
 
 
+SUFIXO_DE_PARCELA = re.compile(r"\s+PARC \d{2}/\d{2}$")
+
+
 def _separar_compra(descricao: str, valor_centavos: int) -> tuple[str, str | None]:
     """Compra: a loja é a contraparte. Valor positivo é estorno (devolução)."""
     operacao = OPERACAO_ESTORNO_CARTAO if valor_centavos > 0 else OPERACAO_COMPRA_CARTAO
-    return operacao, descricao.upper()  # o leitor já juntou os espaços repetidos
+    loja = SUFIXO_DE_PARCELA.sub("", descricao.upper())  # a loja não leva o 'PARC 03/10'
+    return operacao, loja  # o leitor já juntou os espaços repetidos
 
 
 def preparar_fatura(sessao: Session, anonimizador: Anonimizador, conteudo: bytes) -> PreparoExtrato:

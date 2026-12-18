@@ -529,9 +529,29 @@ async function trocarCategoria(nome, categoria, caixa) {
       body: JSON.stringify({ nome, categoria, confirmado: true }),
     });
     if (!r.ok) throw new Error(String(r.status));
+    const dados = await r.json();
     await abrirMes(estado.mes);
+    if (dados.sugestao_de_regra) await oferecerRegra(dados.sugestao_de_regra);
   } catch {
     caixa.append(el("span", "detalhe", "Não consegui trocar a categoria."));
+  }
+}
+
+// Depois de trocar uma categoria, propõe virar regra para os nomes parecidos (só grava se o dono confirmar).
+async function oferecerRegra(s) {
+  const lista = s.nomes_afetados.join(", ") + (s.total_afetados > s.nomes_afetados.length ? ", ..." : "");
+  const texto = `Criar a regra: todo nome com a palavra "${s.palavra}" vira "${s.categoria}"? Isso muda ${s.total_afetados} outro(s) nome(s): ${lista}. A troca manual de um nome continua valendo mais que a regra.`;
+  if (!window.confirm(texto)) return;
+  try {
+    const r = await fetch("/api/categorias/regra", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ palavra: s.palavra, categoria: s.categoria, confirmado: true }),
+    });
+    if (!r.ok) throw new Error(String(r.status));
+    await abrirMes(estado.mes);
+  } catch {
+    window.alert("Não consegui criar a regra.");
   }
 }
 

@@ -159,7 +159,7 @@ def financeiro() -> RegistroFerramentas:
 def test_registra_as_ferramentas_financeiras(financeiro):
     nomes = [d["function"]["name"] for d in financeiro.descricoes()]
     assert nomes == [
-        "total_do_mes", "padrao_de_gastos", "maiores_gastos", "gastos_por_dia", "gastos_com", "com_quem_mais_gastei",
+        "total_do_mes", "padrao_de_gastos", "boletos_a_vencer", "assinaturas", "parcelas_do_cartao", "maiores_gastos", "gastos_por_dia", "gastos_com", "com_quem_mais_gastei",
         "quanto_posso_gastar", "projecao_de_gastos", "gastos_fixos",
         "gastos_por_categoria", "comparar_com_meses_anteriores", "reclassificar_categoria",
     ]  # fmt: skip

@@ -17,6 +17,7 @@ NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 TAMANHO_MAXIMO = 20 * 1024 * 1024  # um xlsx de fatura é bem menor; barra "bomba" de zip
 EPOCA_EXCEL = date(1899, 12, 30)
 FINAL_DO_CARTAO = re.compile(r"final\s+(\d{4})", re.IGNORECASE)
+PARCELA = re.compile(r"(\d{1,2})\s*(?:de|/)\s*(\d{1,2})", re.IGNORECASE)
 
 Linha = dict[str, str]  # letra da coluna -> texto da célula
 
@@ -87,7 +88,10 @@ def _achar_cabecalho(linhas: list[Linha]) -> tuple[int, dict[str, str]]:
     for posicao, linha in enumerate(linhas):
         colunas = {_sem_acento(texto): letra for letra, texto in linha.items()}
         if {"data", "lancamento", "valor"} <= colunas.keys():
-            return posicao, {nome: colunas[nome] for nome in ("data", "lancamento", "valor")}
+            achadas = {nome: colunas[nome] for nome in ("data", "lancamento", "valor")}
+            if "parcelamento" in colunas:  # só as compras parceladas têm texto nessa coluna
+                achadas["parcelamento"] = colunas["parcelamento"]
+            return posicao, achadas
     raise XlsxInvalido("Não achei a tabela de lançamentos (Data, Lançamento, Valor).")
 
 
@@ -99,6 +103,15 @@ def _achar_final_do_cartao(linhas: list[Linha]) -> str:
             if achado:
                 return achado.group(1)
     raise XlsxInvalido("Não achei o final do cartão na fatura.")
+
+
+def sufixo_de_parcela(texto: str | None) -> str:
+    """'03 de 10' vira ' PARC 03/10' (vazio se não for uma parcela válida de 2 ou mais)."""
+    achado = PARCELA.search(texto or "")
+    if achado is None:
+        return ""
+    atual, total = int(achado.group(1)), int(achado.group(2))
+    return f" PARC {atual:02d}/{total:02d}" if 2 <= total and 1 <= atual <= total else ""
 
 
 def _ler_data(texto: str, numero: int) -> date:
@@ -142,7 +155,7 @@ def ler_fatura_xlsx(conteudo: bytes) -> FaturaLida:
             TransacaoLida(
                 data=_ler_data(data, numero),
                 valor_centavos=-_ler_centavos(linha[col["valor"]], numero),
-                memo=" ".join(descricao.split()),
+                memo=" ".join(descricao.split()) + sufixo_de_parcela(linha.get(col.get("parcelamento", ""))),
             )
         )
     if not transacoes:

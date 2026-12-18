@@ -31,6 +31,7 @@ from grammateus.modulos.avisos.servicos.avisos import ultima_importacao
 from grammateus.painel.ajustes import instalar_ajustes
 from grammateus.painel.categorias import instalar_categorias
 from grammateus.painel.metas import instalar_metas
+from grammateus.painel.mentor import instalar_mentor
 from grammateus.painel.projecao import instalar_projecao
 from grammateus.painel.contratos import instalar_contratos
 from grammateus.painel.tarefas import instalar_tarefas
@@ -229,7 +230,19 @@ def criar_app(
         except ErroDeNegocio as erro:
             contexto.sessao.rollback()
             return JSONResponse({"erro": str(erro)}, status_code=404 if "Nenhum" in str(erro) else 422)
-        return {"nomes_alterados": alterados, "categoria": entrada.categoria}
+        sugestao = categorias.sugerir_regra(contexto.sessao, alterados, entrada.categoria)
+        return {
+            "nomes_alterados": alterados,
+            "categoria": entrada.categoria,
+            "sugestao_de_regra": None
+            if sugestao is None
+            else {
+                "palavra": sugestao.palavra,
+                "categoria": sugestao.categoria,
+                "nomes_afetados": list(sugestao.nomes_afetados),
+                "total_afetados": sugestao.total_afetados,
+            },
+        }
 
     def _resposta_do_chat(resposta: RespostaChat) -> dict[str, Any]:
         pendente = resposta.pendente
@@ -282,6 +295,7 @@ def criar_app(
     instalar_categorias(app, fabrica, hoje)
     instalar_metas(app, fabrica, hoje)
     instalar_projecao(app, fabrica, hoje, anonimizador, config)
+    instalar_mentor(app, fabrica, hoje, anonimizador)
     instalar_upload(app, fabrica, hoje, anonimizador, llm, embeddings, relogio_do_upload)
 
     @app.get("/", include_in_schema=False)

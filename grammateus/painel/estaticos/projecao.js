@@ -36,6 +36,32 @@ function linha(texto, valor) {
   return li;
 }
 
+// "Não é fixo": o detector errou. Usa a correção que já existe em Ajustes e pede confirmação.
+function botaoNaoEFixo(nome) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "mini";
+  b.textContent = "Não é fixo";
+  b.addEventListener("click", async () => {
+    if (!window.confirm(`Tirar "${nome}" dos gastos fixos? Ele some da projeção e da lista de fixos.`)) return;
+    mostrarErro("projecao-erro", "");
+    try {
+      const r = await fetch("/api/fixos/ajustar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nome, acao: "excluir", confirmado: true }),
+      });
+      if (r.status === 401) window.location.replace("/entrar");
+      const dados = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(dados.erro || "Não consegui tirar dos fixos.");
+      await carregarProjecao();
+    } catch (e) {
+      mostrarErro("projecao-erro", e.message);
+    }
+  });
+  return b;
+}
+
 function mostrarProjecao(dados) {
   const f = dados.fatura_aberta;
   $("projecao-fatura").textContent =
@@ -48,6 +74,12 @@ function mostrarProjecao(dados) {
       const titulo = document.createElement("h3");
       titulo.className = "subtitulo";
       titulo.textContent = `${NOMES_DE_MES[m.mes - 1]} de ${m.ano}: ${reais(m.total_centavos)}`;
+      const notas = [];
+      if (m.sobra_centavos !== null) {
+        const sobra = m.sobra_centavos >= 0 ? `sobram ${reais(m.sobra_centavos)}` : `passa ${reais(-m.sobra_centavos)} do limite`;
+        notas.push(`Contra o limite de ${reais(dados.limite_centavos)}: previsto ${reais(m.previsto_centavos)} (estimativa), ${sobra}.`);
+      }
+      if (m.parcelas_centavos > 0) notas.push(`Parcelas do cartão nesta fatura: ${reais(m.parcelas_centavos)} (já dentro da fatura).`);
       const ul = document.createElement("ul");
       ul.className = "lista";
       if (!m.itens.length) {
@@ -57,9 +89,11 @@ function mostrarProjecao(dados) {
       }
       for (const i of m.itens) {
         const quando = i.data ? `${dataBR(i.data).slice(0, 5)} · ` : "";
-        ul.append(linha(`${quando}${i.descricao}`, reais(i.valor_centavos)));
+        const li = linha(`${quando}${i.descricao}${i.origem === "fixo" ? " (fixo detectado)" : ""}`, reais(i.valor_centavos));
+        if (i.origem === "fixo") li.append(botaoNaoEFixo(i.descricao));
+        ul.append(li);
       }
-      bloco.append(titulo, ul);
+      bloco.append(titulo, ...notas.map((n) => Object.assign(document.createElement("p"), { className: "dica", textContent: n })), ul);
       return bloco;
     }),
   );

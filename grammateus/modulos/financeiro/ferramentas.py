@@ -10,11 +10,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from grammateus.modulos.financeiro.esquemas import ComparacaoMes, GastoFixo, MesComparado, NomeTotal, Periodo
 from grammateus.modulos.financeiro.servicos import (
+    assinaturas,
+    boletos,
     categorias,
     comparativos,
     consultas,
     orcamento,
     padroes,
+    parcelas,
     projecao,
     recorrentes,
 )
@@ -229,36 +232,85 @@ def _quanto_posso_gastar(contexto: Contexto, args: ArgsSemParametros) -> dict[st
 
 
 def _projecao_de_gastos(contexto: Contexto, args: ArgsSemParametros) -> dict[str, Any]:
-    """Projeção dos próximos 6 meses: gastos cadastrados + fatura do cartão. Só totais, sem descrições."""
-    p = projecao.projetar(contexto.sessao, contexto.hoje, contexto.config.dia_fechamento_cartao)
-    chaves = {"pontual": "gastos_pontuais", "mensal": "gastos_mensais", "fatura": "fatura_do_cartao",
-              "fatura_estimada": "fatura_do_cartao"}  # fmt: skip
+    """Projeção dos próximos 6 meses: cadastrados, fixos, boletos e fatura do cartão. Só totais, sem descrições."""
+    limite = orcamento.limite_em_uso(contexto.sessao, contexto.config.limite_mensal_centavos)
+    p = projecao.projetar(contexto.sessao, contexto.hoje, contexto.config.dia_fechamento_cartao, limite_centavos=limite)
+    chaves = {"pontual": "gastos_pontuais", "mensal": "gastos_mensais", "fixo": "gastos_fixos_detectados",
+              "boleto": "boletos", "fatura": "fatura_do_cartao", "fatura_estimada": "fatura_do_cartao"}  # fmt: skip
     meses = []
     for m in p.meses:
         soma = dict.fromkeys(set(chaves.values()), 0)
         for item in m.itens:
             soma[chaves[item.origem]] += item.valor_centavos
-        meses.append(
-            {
-                "mes": f"{m.ano:04d}-{m.mes:02d}",
-                "total": _dinheiro(m.total_centavos),
-                "gastos_pontuais": _dinheiro(soma["gastos_pontuais"]),
-                "gastos_mensais": _dinheiro(soma["gastos_mensais"]),
-                "fatura_do_cartao": _dinheiro(soma["fatura_do_cartao"]),
-                "fatura_e_estimativa": any(i.origem == "fatura_estimada" for i in m.itens),
-            }
-        )
+        mes = {
+            "mes": f"{m.ano:04d}-{m.mes:02d}",
+            "total": _dinheiro(m.total_centavos),
+            **{nome: _dinheiro(valor) for nome, valor in sorted(soma.items())},
+            "fatura_e_estimativa": any(i.origem == "fatura_estimada" for i in m.itens),
+            "parcelas_do_cartao_dentro_da_fatura": _dinheiro(m.parcelas_centavos),
+        }
+        if m.sobra_centavos is not None:
+            mes["previsto_para_o_limite"] = _dinheiro(m.previsto_centavos or 0)
+            mes["sobra_do_limite"] = _dinheiro(m.sobra_centavos)
+            mes["acima_do_limite"] = m.sobra_centavos < 0
+        meses.append(mes)
     return {
         "hoje": contexto.hoje.isoformat(),
+        "limite": _dinheiro(limite) if limite is not None else None,
         "fatura_aberta": {
             "gasto_ate_hoje": _dinheiro(p.fatura_aberta.gasto_ate_hoje_centavos),
             "fecha_em": p.fatura_aberta.fecha_em.isoformat(),
         },
         "meses": meses,
         "aviso": (
-            "Projeção: soma dos gastos que o dono cadastrou (pontuais e mensais) e da fatura do cartão. A fatura "
-            "aberta conta no mês em que fecha; nos meses seguintes é uma estimativa (média das últimas faturas). "
-            "Não inclui os gastos fixos detectados, nem parcelas. Não é garantia nem aconselhamento financeiro."
+            "Projeção: soma dos gastos cadastrados (pontuais e mensais), dos fixos detectados, dos boletos a pagar "
+            "e da fatura do cartão. A fatura aberta conta no mês em que fecha; nos meses seguintes é uma estimativa "
+            "(média das últimas faturas). As parcelas do cartão já estão dentro da fatura: o campo só mostra o peso "
+            "delas. 'previsto_para_o_limite' é uma estimativa (mês de hoje: já gasto + o que falta; outros: sem "
+            "cartão + média das faturas). Fixos detectados podem errar. Não é garantia nem aconselhamento financeiro."
+        ),
+    }
+
+
+def _boletos_a_vencer(contexto: Contexto, args: ArgsSemParametros) -> dict[str, Any]:
+    """Quantos boletos estão atrasados e quantos vencem em 7 dias, com os totais (sem descrições)."""
+    r = boletos.resumo(contexto.sessao, contexto.hoje)
+    return {
+        "hoje": contexto.hoje.isoformat(),
+        "atrasados": {"quantidade": r.atrasados, "total": _dinheiro(r.atrasados_centavos)},
+        "vencem_nos_proximos_dias": {"dias": r.dias, "quantidade": r.proximos, "total": _dinheiro(r.proximos_centavos)},
+        "aviso": "Boletos que o dono cadastrou no painel e ainda não marcou como pagos.",
+    }
+
+
+def _assinaturas(contexto: Contexto, args: ArgsSemParametros) -> dict[str, Any]:
+    """Cobranças pequenas que se repetem todo mês, com o valor por mês e por ano."""
+    achadas = assinaturas.detectar_assinaturas(contexto.sessao, contexto.hoje)
+    return {
+        "assinaturas": [
+            {"nome": a.nome, "por_mes": _dinheiro(a.valor_mensal_centavos), "por_ano": _dinheiro(a.por_ano_centavos)}
+            for a in achadas
+        ],
+        "total_por_mes": _dinheiro(sum(a.valor_mensal_centavos for a in achadas)),
+        "aviso": (
+            "Detectadas pelo código (mesmo nome em 3 dos últimos 4 meses, valor parecido, até R$ 300,00). "
+            "Podem errar: confira no extrato."
+        ),
+    }
+
+
+def _parcelas_do_cartao(contexto: Contexto, args: ArgsSemParametros) -> dict[str, Any]:
+    """Compras parceladas no cartão que ainda têm parcelas por vir."""
+    lista = parcelas.em_andamento(contexto.sessao)
+    return {
+        "parcelamentos": [
+            {"loja": p.loja, "parcela": _dinheiro(p.valor_centavos), "restantes": p.restantes, "total_de_parcelas": p.total}
+            for p in lista
+        ],
+        "ainda_a_pagar": _dinheiro(sum(p.valor_centavos * p.restantes for p in lista)),
+        "aviso": (
+            "Supõe que a maior parcela vista é a da fatura mais recente importada. Se faltou importar uma fatura, "
+            "pode estar atrasado. Só aparece parcela quando a fatura traz a coluna Parcelamento."
         ),
     }
 
@@ -285,7 +337,17 @@ def _gastos_por_categoria(contexto: Contexto, args: ArgsGastosPorCategoria) -> d
 def _reclassificar_categoria(contexto: Contexto, args: ArgsReclassificar) -> dict[str, Any]:
     """Guarda a categoria escolhida para um nome. GRAVA: só roda com confirmação."""
     alterados = categorias.reclassificar(contexto.sessao, args.nome, args.categoria)
-    return {"nomes_alterados": alterados, "categoria": args.categoria}
+    resposta: dict[str, Any] = {"nomes_alterados": alterados, "categoria": args.categoria}
+    sugestao = categorias.sugerir_regra(contexto.sessao, alterados, args.categoria)
+    if sugestao is not None:
+        resposta["sugestao_de_regra"] = {
+            "palavra": sugestao.palavra,
+            "categoria": sugestao.categoria,
+            "outros_nomes_afetados": list(sugestao.nomes_afetados),
+            "total_de_outros_nomes": sugestao.total_afetados,
+            "como_aplicar": "O dono cria a regra em Ajustes (palavras-chave) ou no botão que aparece no painel.",
+        }
+    return resposta
 
 
 def _mes_comparado(mes: MesComparado) -> dict[str, Any]:
@@ -344,6 +406,24 @@ FERRAMENTAS = (
         ),
         argumentos=Periodo,
         funcao=_padrao_de_gastos,
+    ),
+    Ferramenta(
+        nome="boletos_a_vencer",
+        descricao="Quantos boletos cadastrados estão atrasados ou vencem nos próximos 7 dias, e quanto somam.",
+        argumentos=ArgsSemParametros,
+        funcao=_boletos_a_vencer,
+    ),
+    Ferramenta(
+        nome="assinaturas",
+        descricao="Assinaturas detectadas (cobranças pequenas todo mês): nome, valor por mês e por ano.",
+        argumentos=ArgsSemParametros,
+        funcao=_assinaturas,
+    ),
+    Ferramenta(
+        nome="parcelas_do_cartao",
+        descricao="Compras parceladas no cartão com parcelas por vir: loja, valor da parcela e quantas faltam.",
+        argumentos=ArgsSemParametros,
+        funcao=_parcelas_do_cartao,
     ),
     Ferramenta(
         nome="maiores_gastos",

@@ -416,7 +416,7 @@ Próximos passos, todos do dono ou que exigem o dono:
    - A DEFINIR: o primeiro passo já nasce com o esquema atual como versão 1 (bancos criados antes recebem a
      versão 1 sem alterar nada), e quem executa os passos (no início de cada script ou numa função única).
 
-17. FEITO em 18/12/2026 (relatório em `AUDITORIA_DEPENDENCIAS.md`; `requirements-dev.txt` com pip-audit; sem vulnerabilidades; ACHADO: o `cffi`, exigido pelo `cryptography`, NÃO tem wheel armv7: o dono precisa escolher como resolver antes da implantação; hashes travados ficaram de fora): auditoria das dependências, antes da
+17. FEITO em 18/12/2026 (relatório em `AUDITORIA_DEPENDENCIAS.md`; `requirements-dev.txt` com pip-audit; sem vulnerabilidades; ACHADO: o `cffi`, exigido pelo `cryptography`, NÃO tem wheel armv7: o dono precisa resolver antes da implantação; DECIDIDO em 18/12/2026: o Claude escreve o pedido (o que precisa saber/fazer na caixa) e o dono leva ao chat especialista em TV box; nada é feito agora e nada é instalado na caixa sem o dono pedir; hashes travados ficaram de fora): auditoria das dependências, antes da
    implantação na caixa e depois de tempos em tempos (manual, sem atualização automática). Pontos:
    - Procurar vulnerabilidades conhecidas nas versões fixadas do `requirements.txt` (ferramenta de auditoria como
      `pip-audit`: é ferramenta de DESENVOLVIMENTO, não vai para a caixa; ficaria em um `requirements-dev.txt`

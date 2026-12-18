@@ -8,7 +8,7 @@ a chave não é gravada e tenta de novo na próxima volta). Nada sai no horário
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -18,7 +18,7 @@ from grammateus.modulos.contratos.esquemas import Ficha
 from grammateus.modulos.contratos.modelos import Contrato
 from grammateus.modulos.contratos.servicos.calculos import somar_meses
 from grammateus.modulos.financeiro.modelos import ArquivoImportado
-from grammateus.modulos.financeiro.servicos import comparativos, metas, orcamento
+from grammateus.modulos.financeiro.servicos import boletos, comparativos, metas, orcamento
 from grammateus.modulos.financeiro.servicos.consultas import periodo_do_mes, resumo_do_periodo
 from grammateus.modulos.financeiro.servicos.formato import formatar_reais
 from grammateus.nucleo.config import ConfigAvisos
@@ -26,6 +26,7 @@ from grammateus.nucleo.config import ConfigAvisos
 DIA_MINIMO_ACIMA = 7  # antes disso o mês tem pouco dado e a comparação engana
 HORA_DO_RESUMO = 9  # segunda-feira, a partir das 9h
 SEGUNDA = 0
+DIAS_ANTES_DO_BOLETO = 3  # avisa 3 dias antes, no dia e, depois, uma vez ao atrasar
 
 
 @dataclass(frozen=True)
@@ -108,6 +109,26 @@ def avisos_acima_do_normal(sessao: Session, cfg: ConfigAvisos, hoje: date) -> li
         for c in comparacao.categorias
         if c.acima_do_normal
     ]
+
+
+def avisos_dos_boletos(sessao: Session, cfg: ConfigAvisos, hoje: date) -> list[Aviso]:
+    """Boletos a pagar: 3 dias antes, no dia do vencimento e uma vez ao atrasar. Só valor e data, sem nome."""
+    if not cfg.boletos:
+        return []
+    avisos = []
+    for b in boletos.a_pagar(sessao):
+        valor, quando = formatar_reais(b.valor_centavos), _data_br(b.vencimento)
+        if b.vencimento == hoje + timedelta(days=DIAS_ANTES_DO_BOLETO):
+            marca, texto = "3d", f"Lembrete: um boleto de {valor} vence em {DIAS_ANTES_DO_BOLETO} dias ({quando})."
+        elif b.vencimento == hoje:
+            marca, texto = "hoje", f"Hoje vence um boleto de {valor}."
+        elif b.vencimento < hoje:
+            marca, texto = "atrasado", f"Um boleto de {valor} venceu em {quando} e ainda não foi marcado como pago."
+        else:
+            continue
+        chave = f"boleto:{b.id}:{marca}"
+        avisos.append(Aviso(chave, (chave,), texto))
+    return avisos
 
 
 def aviso_semanal(sessao: Session, cfg: ConfigAvisos, limite: int | None, agora: datetime) -> list[Aviso]:
@@ -203,6 +224,7 @@ def enviar_avisos(
         *avisos_do_limite(sessao, cfg, limite_centavos, hoje),
         *avisos_das_metas(sessao, cfg, hoje),
         *avisos_acima_do_normal(sessao, cfg, hoje),
+        *avisos_dos_boletos(sessao, cfg, hoje),
         *aviso_semanal(sessao, cfg, limite_centavos, agora),
         *aviso_do_extrato(sessao, cfg, hoje),
         *avisos_dos_contratos(sessao, cfg, hoje),
