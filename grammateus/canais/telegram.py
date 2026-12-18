@@ -9,6 +9,7 @@ Nada de conteúdo vai para log, e o token nunca aparece em mensagens de erro.
 
 import logging
 import time
+import unicodedata
 from collections.abc import Callable
 from datetime import date, datetime
 from typing import Any
@@ -18,9 +19,10 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
 from sqlalchemy.orm import sessionmaker
 
 from grammateus.modulos.financeiro.ferramentas import FERRAMENTAS
+from grammateus.modulos.lembretes.ferramentas import registrar_ferramentas as registrar_lembretes
 from grammateus.modulos.lembretes.servicos import agenda, comandos
 from grammateus.nucleo.anonimizador import AnonimizacaoErro, Anonimizador
-from grammateus.nucleo.chat import Chat, Turno
+from grammateus.nucleo.chat import AcaoPendente, Chat, Turno
 from grammateus.nucleo.config import Configuracao
 from grammateus.nucleo.contexto import Contexto
 from grammateus.nucleo.ferramentas import RegistroFerramentas
@@ -33,8 +35,13 @@ FERRAMENTAS_AGREGADAS = frozenset(
 )
 AVISO_DO_CANAL = (
     "Você está falando pelo Telegram, que NÃO é criptografado de ponta a ponta. Responda curto, só com "
-    "totais e comparações. Se pedirem lista de gastos, nomes ou detalhes, diga que isso só está no painel."
+    "totais e comparações. Se pedirem lista de gastos, nomes ou detalhes, diga que isso só está no painel. "
+    "Para lembretes use as ferramentas de lembrete: nunca invente o horário (se faltar, pergunte), use "
+    "'em_minutos' para 'daqui a X horas' e diga que o dono precisa responder 'sim' para confirmar."
 )
+PEDIDO_DE_SIM = " Responda 'sim' para confirmar ou 'não'."
+SIM = frozenset({"sim", "s", "confirmo", "confirmar", "pode", "ok", "isso"})
+NAO = frozenset({"nao", "n", "cancela", "cancelar", "desisti"})
 MAX_RESPOSTA = 800
 TEMPO_DE_ESPERA = 25  # segundos de long polling
 PAUSA_APOS_ERRO = 5.0
@@ -122,6 +129,18 @@ def registro_agregado() -> RegistroFerramentas:
     return registro
 
 
+def registro_do_telegram() -> RegistroFerramentas:
+    """Ferramentas agregadas mais as de lembretes (criar e cancelar só rodam após o 'sim' do dono)."""
+    registro = registro_agregado()
+    registrar_lembretes(registro)
+    return registro
+
+
+def _normalizar(texto: str) -> str:
+    sem_acento = unicodedata.normalize("NFKD", texto.lower()).encode("ascii", "ignore").decode()
+    return sem_acento.strip(" .!?,")
+
+
 class BotTelegram:
     """Recebe perguntas do dono e responde com o Chat (ferramentas agregadas)."""
 
@@ -143,8 +162,9 @@ class BotTelegram:
         self._hoje = hoje
         self._agora = agora
         self._anonimizador = anonimizador
-        self._chat = Chat(llm, registro_agregado(), anonimizador, aviso_do_canal=AVISO_DO_CANAL)
+        self._chat = Chat(llm, registro_do_telegram(), anonimizador, aviso_do_canal=AVISO_DO_CANAL)
         self._historico: list[Turno] = []
+        self._pendente: AcaoPendente | None = None  # ação da IA esperando o 'sim' do dono
 
     def _autorizada(self, mensagem: _Mensagem) -> bool:
         """Só o dono, em conversa privada (o id da conversa é o do próprio dono)."""
@@ -164,11 +184,28 @@ class BotTelegram:
         if not pergunta:
             self._telegram.enviar(self._usuario, "Só entendo texto.")
         else:
-            resposta = self._lembretes(pergunta)
+            resposta = self._resolver_pendente(pergunta)
+            if resposta is None:
+                resposta = self._lembretes(pergunta)
             if resposta is None:
                 resposta = AJUDA if pergunta.startswith("/") else self._responder(pergunta)
             self._telegram.enviar(self._usuario, resposta)
         return True
+
+    def _contexto(self, sessao: Any) -> Contexto:
+        return Contexto(sessao=sessao, hoje=self._hoje(), config=self._config, agora=self._agora())
+
+    def _resolver_pendente(self, texto: str) -> str | None:
+        """Se há ação da IA esperando: 'sim' executa, 'não' cancela; qualquer outra coisa descarta o pedido."""
+        pendente, self._pendente = self._pendente, None
+        if pendente is None:
+            return None
+        resposta = _normalizar(texto)
+        if resposta in SIM:
+            with self._fabrica() as sessao:
+                return self._chat.confirmar(pendente.token, self._contexto(sessao)).texto
+        self._chat.cancelar(pendente.token)  # 'não' ou outro assunto: o pedido não vale mais
+        return "Tudo bem, não executei nada." if resposta in NAO else None
 
     def _lembretes(self, texto: str) -> str | None:
         """Comandos de lembrete (sem IA). None se o texto não é desse assunto."""
@@ -186,13 +223,15 @@ class BotTelegram:
     def _responder(self, pergunta: str) -> str:
         try:
             with self._fabrica() as sessao:
-                contexto = Contexto(sessao=sessao, hoje=self._hoje(), config=self._config)
-                resposta = self._chat.responder(pergunta, self._historico, contexto)
+                resposta = self._chat.responder(pergunta, self._historico, self._contexto(sessao))
         except (LLMIndisponivel, LLMRespostaInvalida):
             return "Não consegui responder agora. Tente de novo em instantes."
         except AnonimizacaoErro:
             return "Essa mensagem foi bloqueada pela anonimização e não foi enviada."
         texto = resposta.texto[:MAX_RESPOSTA]
+        if resposta.pendente is not None:
+            self._pendente = resposta.pendente
+            texto = f"{texto[: MAX_RESPOSTA - len(PEDIDO_DE_SIM)]}{PEDIDO_DE_SIM}"  # o pedido de 'sim' nunca é cortado
         self._historico = [*self._historico, Turno("usuario", pergunta), Turno("assistente", texto)][-MAX_HISTORICO:]
         return texto
 

@@ -240,11 +240,13 @@ Próximos passos, todos do dono ou que exigem o dono:
    sem o dono pedir. Agendar o backup diário e levar a pasta de backups ao celular.
 6. Telegram: criar o bot (BotFather), pôr TELEGRAM_TOKEN e TELEGRAM_USUARIO no `.env`.
 7. Restauração testada na caixa real (o teste automático já cobre ida e volta).
-8. Lembretes e rotinas (FEITO em 17/12/2026, versão 1): `/lembrar`, `/diario`, `/rotina` (cobra "feito" a
-   cada 30 min, até 3 avisos), `/lista`, `/cancelar`, `/feito`, e "me lembre de X às 17h". Lidos pelo
-   código, sem IA (nada vai para a Mistral); texto anonimizado antes de gravar; horário local da máquina;
-   aviso atrasado sai uma vez quando o bot volta. Fica para depois: pedir lembretes em linguagem livre pela
-   IA (exigiria o fluxo de confirmação no Telegram), fuso configurável, painel para editar.
+8. Lembretes e rotinas (FEITO em 17/12/2026): dois caminhos que convivem. (a) Comandos lidos pelo código,
+   sem IA: `/lembrar`, `/diario`, `/rotina` (cobra "feito" a cada 30 min, até 3 avisos), `/lista`,
+   `/cancelar`, `/feito` e "me lembre de X às 17h". (b) Linguagem livre pela IA: ferramentas
+   `criar_lembrete`, `cancelar_lembrete` (gravam: só rodam após o "sim" do dono no Telegram) e
+   `listar_lembretes`; a IA manda texto/data/hora ou `em_minutos` (nunca id nem "agora"). Texto anonimizado;
+   horário local da máquina; aviso atrasado sai uma vez quando o bot volta. Só o Telegram tem essas
+   ferramentas (o chat do painel não). Fica para depois: fuso configurável, painel para editar lembretes.
 
 ## Ainda em aberto (me pergunte quando chegar a hora)
 - Quais bancos exportam OFX/CSV e com que colunas.

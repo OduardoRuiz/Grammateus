@@ -180,6 +180,14 @@ O bot também avisa no horário. Os comandos são lidos pelo código, sem IA (na
 | `/rotina 8:00 tomar remédio` | avisa todo dia e **cobra**: repete a cada 30 min (até 3 avisos) até você responder `feito` / `tomei` |
 | `/lista`, `/cancelar N`, `/feito [N]` | ver, cancelar e confirmar |
 
+**Também em linguagem livre (com IA).** Qualquer frase que não seja um comando vai para a IA, que pode
+usar as ferramentas `criar_lembrete`, `cancelar_lembrete` e `listar_lembretes` ("me avisa daqui a 2 horas de
+ligar pro médico", "não precisa mais lembrar do lixo", "o que tenho agendado?"). Criar e cancelar **só rodam
+depois do seu "sim"** no Telegram (qualquer outra coisa que você escrever descarta o pedido). Os dois
+caminhos convivem: os comandos continuam funcionando sem IA e sem enviar nada à Mistral. No caminho com IA,
+o texto da conversa (já anonimizado) vai para a API da Mistral. Confira a data e a hora no pedido antes de
+responder "sim": é a IA quem entende "sexta" ou "semana que vem".
+
 Os horários são os do relógio da máquina onde o bot roda. O texto do lembrete passa pelo anonimizador antes
 de ser gravado, mas o Telegram não é criptografado de ponta a ponta: use textos genéricos (sem nome de remédio,
 valores ou dados sensíveis). Se o bot ficar desligado, o aviso sai atrasado quando voltar (uma vez só).

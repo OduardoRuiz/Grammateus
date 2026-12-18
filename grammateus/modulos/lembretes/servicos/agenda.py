@@ -87,6 +87,19 @@ def cancelar(sessao: Session, numero: int) -> Lembrete:
     return lembrete
 
 
+def achar_por_trecho(sessao: Session, trecho: str) -> Lembrete:
+    """O único lembrete ativo cujo texto contém todas as palavras do trecho (a IA nunca usa número)."""
+    palavras = _palavras(trecho)
+    if not palavras:
+        raise LembreteNaoEncontrado("Diga uma palavra do lembrete (com pelo menos 3 letras).")
+    achados = [x for x in listar(sessao) if palavras <= _palavras(x.texto)]
+    if not achados:
+        raise LembreteNaoEncontrado("Não achei lembrete ativo com essas palavras.")
+    if len(achados) > 1:
+        raise ConfirmacaoAmbigua(f"Há {len(achados)} lembretes com essas palavras. Peça uma palavra que os diferencie.")
+    return achados[0]
+
+
 def proxima_ocorrencia(base: datetime, agora: datetime) -> datetime:
     """Próxima vez, depois de 'agora', no mesmo horário de 'base' (de dia em dia)."""
     candidato = base + timedelta(days=max(0, (agora - base).days))
