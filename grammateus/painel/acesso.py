@@ -32,6 +32,7 @@ PUBLICOS = frozenset(
     }
 )
 METODOS_DE_LEITURA = frozenset({"GET", "HEAD", "OPTIONS"})
+CORPO_BINARIO = frozenset({"/api/upload/previa"})  # o envio de arquivo vai como application/octet-stream
 ORIGENS_ACEITAS = frozenset({"same-origin", "none"})
 
 
@@ -51,10 +52,13 @@ class EntradaVazia(BaseModel):
 
 
 def pedido_suspeito(requisicao: Request, hosts: list[str]) -> bool:
-    """Um pedido que GRAVA só vale se vier da própria página: JSON, origem conhecida, mesmo site."""
+    """Um pedido que GRAVA só vale se vier da própria página: JSON (ou binário no envio de arquivo), origem conhecida, mesmo site."""
     if requisicao.method in METODOS_DE_LEITURA:
         return False
-    if not requisicao.headers.get("content-type", "").lower().startswith("application/json"):
+    tipo = requisicao.headers.get("content-type", "").lower()
+    if not tipo.startswith("application/json") and not (
+        requisicao.url.path in CORPO_BINARIO and tipo.startswith("application/octet-stream")
+    ):
         return True
     origem = requisicao.headers.get("origin")
     if origem is not None and (urlsplit(origem).hostname or "") not in hosts:

@@ -236,3 +236,12 @@ valores ou dados sensíveis). Se o bot ficar desligado, o aviso sai atrasado qua
 - `tests/`: testes automáticos.
 
 Pilha: Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2 + SQLite, httpx, cryptography, pypdf, pytest.
+
+## Importar arquivo pelo painel (aba Ajustes)
+
+Envie um extrato OFX, a fatura do cartão (xlsx) ou um contrato (PDF, MD, TXT). O tipo é reconhecido pelo
+conteúdo. O arquivo é lido na memória (máx. 20 MiB), anonimizado e descartado: o original nunca é gravado
+em disco. Primeiro aparece uma PRÉVIA (período, quantos lançamentos são novos, totais); só o clique em
+"Confirmar e gravar" grava. A prévia vale 10 minutos e o token é de uso único. Contrato: o texto anonimizado só
+vai para a Mistral (ficha e busca) depois do Confirmar, e a ficha nasce aguardando a sua revisão. Apagar o original
+(Downloads, lixeira, nuvem) continua sendo com você.

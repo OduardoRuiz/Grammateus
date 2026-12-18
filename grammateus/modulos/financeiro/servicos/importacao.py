@@ -3,6 +3,7 @@
 import hashlib
 from collections import Counter
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date
 
 from pydantic import BaseModel, ConfigDict
@@ -144,10 +145,34 @@ def ja_importado(sessao: Session, sha: str) -> bool:
     return sessao.scalar(select(ArquivoImportado.id).where(ArquivoImportado.sha256 == sha)) is not None
 
 
-def importar_ofx(
-    sessao: Session, anonimizador: Anonimizador, conteudo: bytes, hoje: date
-) -> ResultadoImportacao:
-    """Importa o arquivo. Quem chama faz o commit (ou o rollback, se der erro)."""
+@dataclass
+class PreparoExtrato:
+    """Um extrato ou fatura já lido e ANONIMIZADO, pronto para gravar. Não guarda o original, só o hash."""
+
+    rotulo: str
+    tipo: str
+    linhas: list[Transacao]
+    sha: str
+
+
+class PreviaExtrato(BaseModel):
+    """O que a tela mostra antes de gravar: contagens, período e totais do arquivo."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    conta: str
+    tipo: str
+    lidas: int
+    novas: int
+    duplicadas: int
+    inicio: date | None
+    fim: date | None
+    total_saidas_centavos: int
+    total_entradas_centavos: int
+
+
+def preparar_ofx(sessao: Session, anonimizador: Anonimizador, conteudo: bytes) -> PreparoExtrato:
+    """Lê e anonimiza o OFX (nada é gravado). Recusa arquivo já importado e conta fora do .env."""
     sha = hashlib.sha256(conteudo).hexdigest()
     if ja_importado(sessao, sha):
         raise ArquivoJaImportado("Este arquivo já foi importado.")
@@ -156,4 +181,39 @@ def importar_ofx(
     if rotulo is None:
         raise ContaNaoRegistrada("A conta do arquivo não está registrada no .env (ANON__CONTA_...).")
     linhas = preparar_linhas(extrato.transacoes, anonimizador)  # qualquer vazamento aborta aqui
-    return gravar_linhas(sessao, rotulo, TIPO_CONTA, linhas, sha, hoje)
+    return PreparoExtrato(rotulo, TIPO_CONTA, linhas, sha)
+
+
+def previa_extrato(sessao: Session, preparo: PreparoExtrato) -> PreviaExtrato:
+    """Quantas linhas são novas e quantas já existem. Só LÊ o banco (não cria a conta nem grava nada)."""
+    conta = sessao.scalar(select(Conta).where(Conta.rotulo == preparo.rotulo))
+    if conta is not None and conta.tipo != preparo.tipo:
+        raise RotuloDeOutroTipo("O rótulo do arquivo já é usado por uma conta de outro tipo.")
+    existentes = _chaves_existentes(sessao, conta, preparo.linhas) if conta is not None else set()
+    duplicadas = sum(
+        1 for x in preparo.linhas if (x.data, x.valor_centavos, x.descricao, x.ocorrencia) in existentes
+    )
+    datas = [x.data for x in preparo.linhas]
+    return PreviaExtrato(
+        conta=preparo.rotulo,
+        tipo=preparo.tipo,
+        lidas=len(preparo.linhas),
+        novas=len(preparo.linhas) - duplicadas,
+        duplicadas=duplicadas,
+        inicio=min(datas) if datas else None,
+        fim=max(datas) if datas else None,
+        total_saidas_centavos=-sum(x.valor_centavos for x in preparo.linhas if x.valor_centavos < 0),
+        total_entradas_centavos=sum(x.valor_centavos for x in preparo.linhas if x.valor_centavos > 0),
+    )
+
+
+def gravar_preparo(sessao: Session, preparo: PreparoExtrato, hoje: date) -> ResultadoImportacao:
+    """Grava o que a prévia mostrou. Quem chama faz o commit."""
+    return gravar_linhas(sessao, preparo.rotulo, preparo.tipo, preparo.linhas, preparo.sha, hoje)
+
+
+def importar_ofx(
+    sessao: Session, anonimizador: Anonimizador, conteudo: bytes, hoje: date
+) -> ResultadoImportacao:
+    """Importa o arquivo. Quem chama faz o commit (ou o rollback, se der erro)."""
+    return gravar_preparo(sessao, preparar_ofx(sessao, anonimizador, conteudo), hoje)

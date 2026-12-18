@@ -33,6 +33,14 @@ def _texto_do_pdf(conteudo: bytes) -> str:
         raise ContratoIlegivel("Não consegui abrir o PDF.") from None
 
 
+def paginas_do_pdf(conteudo: bytes) -> int | None:
+    """Quantas páginas tem o PDF (None se não der para abrir). Só para mostrar na prévia."""
+    try:
+        return len(PdfReader(io.BytesIO(conteudo)).pages)
+    except PyPdfError:
+        return None
+
+
 def para_markdown(texto: str) -> str:
     """Normaliza espaços e marca como título (##) as linhas que começam uma cláusula, capítulo ou artigo."""
     linhas = []

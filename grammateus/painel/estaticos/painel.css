@@ -258,3 +258,13 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .vazio { color: var(--suave); padding: 6px 2px; }
 .historico { color: var(--suave); }
 .historico summary { cursor: pointer; margin-bottom: 8px; }
+
+/* ---------- importar arquivo ---------- */
+.previa { padding: 12px 14px; border: 1px solid var(--borda); border-radius: 12px; background: var(--cartao); display: grid; gap: 12px; }
+.previa[hidden] { display: none; }
+.previa-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.previa-item { display: flex; justify-content: space-between; gap: 12px; }
+.previa-rotulo { color: var(--suave); }
+.previa-aviso { color: var(--dourado); font-size: .88rem; }
+.primario { min-height: 38px; padding: 0 16px; border: 0; border-radius: 999px; background: linear-gradient(90deg, var(--coral), var(--rosa)); color: #1a0f2e; font: inherit; font-weight: 700; cursor: pointer; }
+.primario:disabled, .mini:disabled { opacity: .5; cursor: default; }

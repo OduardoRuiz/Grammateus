@@ -258,9 +258,13 @@ def test_leitura_nao_sofre_a_checagem_de_origem():
 
 
 def test_pedido_suspeito_direto():
+    class Url:
+        def __init__(self, caminho):
+            self.path = caminho
+
     class Req:
-        def __init__(self, metodo, cab):
-            self.method, self.headers = metodo, cab
+        def __init__(self, metodo, cab, caminho="/api/x"):
+            self.method, self.headers, self.url = metodo, cab, Url(caminho)
 
     ok = {"content-type": "application/json; charset=utf-8"}
     assert not pedido_suspeito(Req("GET", {}), ["localhost"])
@@ -271,6 +275,11 @@ def test_pedido_suspeito_direto():
     assert pedido_suspeito(Req("PUT", {**ok, "origin": "http://outro"}), ["localhost"])
     assert pedido_suspeito(Req("POST", {**ok, "sec-fetch-site": "cross-site"}), ["localhost"])
     assert not pedido_suspeito(Req("POST", {**ok, "sec-fetch-site": "none"}), ["localhost"])
+    binario = {"content-type": "application/octet-stream"}  # só o envio de arquivo pode ir assim
+    assert not pedido_suspeito(Req("POST", binario, "/api/upload/previa"), ["localhost"])
+    assert pedido_suspeito(Req("POST", binario, "/api/tarefas"), ["localhost"])
+    assert pedido_suspeito(Req("POST", {"content-type": "text/plain"}, "/api/upload/previa"), ["localhost"])
+    assert pedido_suspeito(Req("POST", {**binario, "origin": "http://outro"}, "/api/upload/previa"), ["localhost"])
 
 
 def test_host_nao_permitido_continua_sendo_recusado_antes_do_login():

@@ -28,12 +28,13 @@ from grammateus.modulos.financeiro.servicos.orcamento import LimiteNaoDefinido
 from grammateus.nucleo.anonimizador import AnonimizacaoErro, Anonimizador
 from grammateus.painel.acesso import instalar_acesso
 from grammateus.painel.tarefas import instalar_tarefas
+from grammateus.painel.upload import instalar_upload
 from grammateus.nucleo.chat import MAX_TEXTO, Chat, RespostaChat, Turno
 from grammateus.nucleo.config import Configuracao
 from grammateus.nucleo.contexto import Contexto
 from grammateus.nucleo.erros import ErroDeNegocio
 from grammateus.nucleo.ferramentas import RegistroFerramentas
-from grammateus.nucleo.llm import LLMIndisponivel, LLMRespostaInvalida
+from grammateus.nucleo.llm import ClienteLLM, LLMIndisponivel, LLMRespostaInvalida
 
 PASTA_ESTATICOS = Path(__file__).parent / "estaticos"
 HOSTS_LOCAIS = ("localhost", "127.0.0.1")
@@ -149,6 +150,8 @@ def criar_app(
     agora: Callable[[], datetime] | None = None,
     epoch: Callable[[], float] = time.time,
     anonimizador: Anonimizador | None = None,
+    llm: ClienteLLM | None = None,
+    relogio_do_upload: Callable[[], float] = time.monotonic,
 ) -> FastAPI:
     """Monta o painel. 'hoje' é injetado (os testes fixam a data). Sem 'chat', a aba fica indisponível.
 
@@ -255,6 +258,7 @@ def criar_app(
         return _resposta_do_chat(_chat_ou_erro().cancelar(entrada.token))
 
     instalar_tarefas(app, fabrica, agora or config.agora_local, anonimizador)
+    instalar_upload(app, fabrica, hoje, anonimizador, llm, embeddings, relogio_do_upload)
 
     @app.get("/", include_in_schema=False)
     def pagina() -> FileResponse:
