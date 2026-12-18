@@ -16,10 +16,11 @@ from datetime import date
 from grammateus.modulos.contratos import modelos as _modelos  # noqa: F401 - cria as tabelas
 from grammateus.modulos.contratos.servicos.ingestao import importar_contrato
 from grammateus.nucleo.anonimizador import AnonimizacaoErro, Anonimizador
-from grammateus.nucleo.banco import criar_fabrica_sessao, criar_motor, criar_tabelas
+from grammateus.nucleo.banco import criar_fabrica_sessao, criar_motor
 from grammateus.nucleo.config import Configuracao, ConfiguracaoInvalida, carregar_configuracao
 from grammateus.nucleo.embeddings import ClienteEmbeddings, EmbeddingsMistral
 from grammateus.nucleo.erros import ErroDeNegocio
+from grammateus.nucleo.migracoes import migrar
 from grammateus.nucleo.llm import ClienteLLM, ClienteMistral, LLMIndisponivel, LLMNaoConfigurado, LLMRespostaInvalida
 from scripts.comum import ArquivoDeEntradaInvalido, resolver_arquivo
 
@@ -50,7 +51,7 @@ def main(
             )
         caminho = resolver_arquivo(config.pasta_entrada, nome)
         motor = criar_motor(config.caminho_banco)
-        criar_tabelas(motor)
+        migrar(motor, config.caminho_banco, config.agora_local())
         sessao = criar_fabrica_sessao(motor)()
         resultado = importar_contrato(
             sessao, Anonimizador(config.anon), llm, embedder, caminho.read_bytes(), caminho.suffix, apelido, tipo, hoje or config.hoje_local()

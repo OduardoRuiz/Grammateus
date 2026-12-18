@@ -21,7 +21,8 @@ from grammateus.modulos.financeiro.servicos.consultas import meses_anteriores
 from grammateus.modulos.financeiro.servicos.importacao import importar_ofx
 from grammateus.modulos.financeiro.servicos.importacao_cartao import importar_fatura
 from grammateus.nucleo.anonimizador import Anonimizador
-from grammateus.nucleo.banco import criar_fabrica_sessao, criar_motor, criar_tabelas
+from grammateus.nucleo.banco import criar_fabrica_sessao, criar_motor
+from grammateus.nucleo.migracoes import migrar
 from grammateus.nucleo.config import Configuracao, ConfiguracaoInvalida, carregar_configuracao
 from scripts.dados_falsos import fatura_exemplo, montar_ofx, serial_excel
 
@@ -170,7 +171,7 @@ def main(argumentos: list[str], config: Configuracao | None = None, hoje: date |
             for sufixo in ("", "-wal", "-shm"):  # só os arquivos do banco de DEMONSTRAÇÃO
                 caminho.with_name(caminho.name + sufixo).unlink(missing_ok=True)
         motor = criar_motor(caminho)
-        criar_tabelas(motor)
+        migrar(motor, caminho, config.agora_local())
         sessao = criar_fabrica_sessao(motor)()
         resultado = popular(sessao, hoje or date.today())
         sessao.commit()

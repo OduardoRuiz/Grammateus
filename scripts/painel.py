@@ -21,7 +21,8 @@ from fastapi import FastAPI
 from grammateus.modulos.contratos.ferramentas import registrar_ferramentas as registrar_contratos
 from grammateus.modulos.financeiro.ferramentas import registrar_ferramentas
 from grammateus.nucleo.anonimizador import Anonimizador
-from grammateus.nucleo.banco import criar_fabrica_sessao, criar_motor, criar_tabelas
+from grammateus.nucleo.banco import criar_fabrica_sessao, criar_motor
+from grammateus.nucleo.migracoes import migrar
 from grammateus.nucleo.config import Configuracao, ConfiguracaoInvalida, carregar_configuracao
 from grammateus.nucleo.chat import Chat
 from grammateus.nucleo.ferramentas import RegistroFerramentas
@@ -100,7 +101,7 @@ def preparar(
     if aviso:
         print(aviso)
     motor = criar_motor(caminho)
-    criar_tabelas(motor)  # só acrescenta tabelas que faltam (ex.: contratos); nunca cria o arquivo
+    migrar(motor, caminho, config.agora_local())  # versão do esquema; cria o que falta; cópia antes de mudar tabela
     app = criar_app(
         config, criar_fabrica_sessao(motor), chat=chat, embeddings=embeddings or _embeddings(config), hoje=config.hoje_local
     )
