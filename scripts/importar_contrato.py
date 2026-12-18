@@ -53,7 +53,7 @@ def main(
         criar_tabelas(motor)
         sessao = criar_fabrica_sessao(motor)()
         resultado = importar_contrato(
-            sessao, Anonimizador(config.anon), llm, embedder, caminho.read_bytes(), caminho.suffix, apelido, tipo, hoje or date.today()
+            sessao, Anonimizador(config.anon), llm, embedder, caminho.read_bytes(), caminho.suffix, apelido, tipo, hoje or config.hoje_local()
         )
         sessao.commit()
     except (ErroDeNegocio, ArquivoDeEntradaInvalido, ConfiguracaoInvalida, LLMNaoConfigurado, LLMIndisponivel, LLMRespostaInvalida) as erro:

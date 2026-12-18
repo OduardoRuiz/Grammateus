@@ -112,7 +112,7 @@ def test_criar_pela_ia_exige_confirmacao_e_nao_grava_antes(sessao):
         registro.executar("criar_lembrete", _pedir({"texto": "lixo", "hora": "17:00"}), _ctx(sessao))
     assert agenda.listar(sessao) == []
     r = registro.executar("criar_lembrete", _pedir({"texto": "lixo", "hora": "17:00"}), _ctx(sessao), confirmado=True)
-    assert r == {"agendado_para": "17/12/2026 17:00", "texto": "lixo"}
+    assert r == {"agendado_para": "17/12/2026 17:00", "texto": "lixo", "mensagem": "Agendado para hoje às 17:00: «lixo»."}
     assert [x.texto for x in agenda.listar(sessao)] == ["lixo"]
 
 
@@ -154,7 +154,7 @@ def test_listar_e_cancelar_por_palavras(sessao):
     with pytest.raises(agenda.LembreteNaoEncontrado, match="pelo menos 3"):
         registro.executar("cancelar_lembrete", _pedir({"trecho": "de a"}), _ctx(sessao), confirmado=True)
     r = registro.executar("cancelar_lembrete", _pedir({"trecho": "LIXO"}), _ctx(sessao), confirmado=True)
-    assert r == {"cancelado": "tirar o lixo"}
+    assert r == {"cancelado": "tirar o lixo", "mensagem": "Cancelado: «tirar o lixo»."}
     assert len(agenda.listar(sessao)) == 2
 
 
@@ -182,10 +182,10 @@ def test_ia_pede_e_so_grava_depois_do_sim(fabrica):
     bot, tg, _, _ = _bot(fabrica, _pedido_de_lembrete())
     bot.processar(_msg(1, texto_="me avisa do lixo no fim da tarde, umas 5"))
     resposta = tg.enviadas[-1][1]
-    assert "criar_lembrete" in resposta and resposta.endswith(PEDIDO_DE_SIM)
+    assert resposta == "Posso fazer isto: Agendar «lixo» para hoje às 17:00. Você confirma?" + PEDIDO_DE_SIM
     assert _lembretes(fabrica) == []  # ainda não gravou
     bot.processar(_msg(2, texto_="Sim!"))
-    assert tg.enviadas[-1] == (DONO, "Pronto, executei: criar_lembrete.")
+    assert tg.enviadas[-1] == (DONO, "Agendado para hoje às 17:00: «lixo».")
     assert _lembretes(fabrica) == [("lixo", datetime(2026, 12, 17, 17, 0))]
 
 
@@ -196,7 +196,7 @@ def test_nao_cancela_o_pedido(fabrica, negativa):
     bot.processar(_msg(2, texto_=negativa))
     assert tg.enviadas[-1] == (DONO, "Tudo bem, não executei nada.")
     bot.processar(_msg(3, texto_="sim"))  # o pedido morreu: "sim" solto não executa nada
-    assert _lembretes(fabrica) == [] and tg.enviadas[-1][1] != "Pronto, executei: criar_lembrete."
+    assert _lembretes(fabrica) == [] and "Agendado" not in tg.enviadas[-1][1]
 
 
 def test_outro_assunto_descarta_o_pedido_e_segue_normal(fabrica):
@@ -233,11 +233,15 @@ def test_pedido_vencido_nao_executa(fabrica):
     assert "não existe mais" in tg.enviadas[-1][1] and _lembretes(fabrica) == []
 
 
-def test_erro_de_negocio_na_confirmacao_vira_aviso(fabrica):
-    bot, tg, _, _ = _bot(fabrica, [chamada("criar_lembrete", _pedir({"texto": "x", "data": "2026-12-17", "hora": "08:00"})), texto("ok")])
+def test_horario_passado_e_barrado_antes_de_pedir_o_sim(fabrica):
+    """Não vale pedir confirmação de algo que vai falhar: a IA recebe o erro e explica."""
+    bot, tg, llm, _ = _bot(
+        fabrica,
+        [chamada("criar_lembrete", _pedir({"texto": "x", "data": "2026-12-17", "hora": "08:00"})), texto("Esse horário já passou. Qual outro?")],
+    )
     bot.processar(_msg(1, texto_="lembra de x hoje às 8h"))
-    bot.processar(_msg(2, texto_="sim"))
-    assert tg.enviadas[-1] == (DONO, "Não executei: Esse horário já passou.") and _lembretes(fabrica) == []
+    assert tg.enviadas[-1] == (DONO, "Esse horário já passou. Qual outro?")
+    assert "já passou" in json.dumps(llm.recebidas[1], ensure_ascii=False) and bot._pendente is None
 
 
 def test_cancelar_pela_ia(fabrica):
@@ -246,9 +250,10 @@ def test_cancelar_pela_ia(fabrica):
         s.commit()
     bot, tg, _, _ = _bot(fabrica, [chamada("cancelar_lembrete", _pedir({"trecho": "lixo"})), texto("ok")])
     bot.processar(_msg(1, texto_="não precisa mais lembrar do lixo"))
-    assert "cancelar_lembrete" in tg.enviadas[-1][1] and len(_lembretes(fabrica)) == 1
+    assert tg.enviadas[-1][1].startswith("Posso fazer isto: Cancelar o lembrete «tirar o lixo». Você confirma?")
+    assert len(_lembretes(fabrica)) == 1
     bot.processar(_msg(2, texto_="sim"))
-    assert _lembretes(fabrica) == []
+    assert tg.enviadas[-1] == (DONO, "Cancelado: «tirar o lixo».") and _lembretes(fabrica) == []
 
 
 def test_listar_pela_ia_nao_pede_confirmacao(fabrica):
@@ -337,3 +342,70 @@ def test_carencia_pelo_bot_usa_o_calculo_do_codigo(fabrica):
     bot.processar(_msg(1, texto_="já saí da carência do parto?"))
     assert tg.enviadas[-1] == (DONO, "O parto libera em 2026-11-06.")
     assert "2026-11-06" in json.dumps(llm.recebidas[1])  # a data veio da ferramenta, não da IA
+
+
+# ---------- frases legíveis ----------
+
+
+@pytest.mark.parametrize(
+    ("quando", "esperado"),
+    [
+        (datetime(2026, 12, 17, 23, 0), "hoje"),
+        (datetime(2026, 12, 18, 0, 5), "amanhã"),
+        (datetime(2026, 12, 19, 9, 0), "sábado, 19/12"),
+        (datetime(2026, 12, 21, 9, 0), "segunda, 21/12"),
+        (datetime(2026, 12, 20, 9, 0), "domingo, 20/12"),
+        (datetime(2027, 1, 4, 9, 0), "segunda, 04/01/2027"),
+    ],
+)
+def test_rotulo_do_dia(quando, esperado):
+    assert ferr.rotulo_do_dia(quando, AGORA) == esperado
+
+
+def test_pedido_descreve_rotina_e_dia_da_semana(sessao):
+    registro = registro_do_telegram()
+    args = {"texto": "remédio", "hora": "08:00", "repete_diario": True, "exige_confirmacao": True}
+    with pytest.raises(ConfirmacaoNecessaria) as erro:
+        registro.executar("criar_lembrete", _pedir(args), _ctx(sessao))
+    assert erro.value.resumo == "Agendar «remédio» para amanhã às 08:00. Repete todo dia. Vou cobrar o 'feito'."
+    with pytest.raises(ConfirmacaoNecessaria) as erro:
+        registro.executar("criar_lembrete", _pedir({"texto": "dentista", "data": "2026-12-23", "hora": "09:30"}), _ctx(sessao))
+    assert erro.value.resumo == "Agendar «dentista» para quarta, 23/12 às 09:30."
+
+
+def test_pedir_para_cancelar_o_que_nao_existe_ou_e_ambiguo_nao_pede_o_sim(sessao):
+    agenda.criar(sessao, "pagar conta de luz", AGORA + timedelta(hours=1), AGORA)
+    agenda.criar(sessao, "pagar conta de agua", AGORA + timedelta(hours=2), AGORA)
+    registro = registro_do_telegram()
+    with pytest.raises(agenda.ConfirmacaoAmbigua):
+        registro.executar("cancelar_lembrete", _pedir({"trecho": "pagar conta"}), _ctx(sessao))
+    with pytest.raises(agenda.LembreteNaoEncontrado):
+        registro.executar("cancelar_lembrete", _pedir({"trecho": "dentista"}), _ctx(sessao))
+
+
+def test_ferramenta_sem_descricao_ou_com_descricao_quebrada_cai_no_resumo_generico(sessao):
+    from pydantic import BaseModel
+
+    from grammateus.nucleo.ferramentas import Ferramenta, RegistroFerramentas
+
+    class Args(BaseModel):
+        x: int = 1
+
+    def quebrada(_c, _a):
+        raise RuntimeError("bug")
+
+    registro = RegistroFerramentas()
+    registro.registrar(Ferramenta("g1", "d", Args, lambda c, a: {}, grava=True))
+    registro.registrar(Ferramenta("g2", "d", Args, lambda c, a: {}, grava=True, descrever=quebrada))
+    for nome in ("g1", "g2"):
+        with pytest.raises(ConfirmacaoNecessaria) as erro:
+            registro.executar(nome, "{}", None)
+        assert erro.value.resumo is None
+
+
+def test_pedido_para_o_exato_minuto_de_agora_ja_passou(sessao):
+    registro = registro_do_telegram()
+    with pytest.raises(agenda.LembreteInvalido):
+        registro.executar("criar_lembrete", _pedir({"texto": "x", "data": "2026-12-17", "hora": "10:00"}), _ctx(sessao))
+    with pytest.raises(ConfirmacaoNecessaria):  # um minuto depois já vale
+        registro.executar("criar_lembrete", _pedir({"texto": "x", "data": "2026-12-17", "hora": "10:01"}), _ctx(sessao))

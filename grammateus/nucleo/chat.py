@@ -162,7 +162,7 @@ class Chat:
                 chamou = True
                 pendente = self._rodar_chamadas(resposta, mensagens, resultados, citacoes, contexto)
                 if pendente is not None:
-                    return RespostaChat(f"Posso fazer isto: {pendente.resumo}. Você confirma?", pendente)
+                    return RespostaChat(f"Posso fazer isto: {pendente.resumo.rstrip('.')}. Você confirma?", pendente)
                 continue
             motivo = self._conferir(resposta, resultados, chamou, citacoes)
             if motivo is None:
@@ -248,7 +248,7 @@ class Chat:
             self._pedidos.pop(next(iter(self._pedidos)))  # descarta o mais antigo
         token = secrets.token_urlsafe(16)
         self._pedidos[token] = _Pedido(pedido.nome, pedido.argumentos.model_dump(), agora)
-        return AcaoPendente(token, pedido.nome, _resumo(pedido.nome, pedido.argumentos))
+        return AcaoPendente(token, pedido.nome, pedido.resumo or _resumo(pedido.nome, pedido.argumentos))
 
     def _retirar_pedido(self, token: str) -> _Pedido | None:
         """Tira o pedido da fila (uso único). Pedido vencido conta como inexistente."""
@@ -263,7 +263,7 @@ class Chat:
         if pedido is None:
             return RespostaChat(AVISO_PEDIDO_EXPIRADO)
         try:
-            self._registro.executar(pedido.nome, pedido.argumentos, contexto, confirmado=True)
+            resultado = self._registro.executar(pedido.nome, pedido.argumentos, contexto, confirmado=True)
             contexto.sessao.commit()
         except ErroDeNegocio as erro:
             contexto.sessao.rollback()
@@ -271,7 +271,8 @@ class Chat:
         except Exception:
             contexto.sessao.rollback()
             raise
-        return RespostaChat(f"Pronto, executei: {pedido.nome}.")
+        mensagem = resultado.get("mensagem")  # a ferramenta pode dizer o que fez, em palavras claras
+        return RespostaChat(mensagem if isinstance(mensagem, str) and mensagem else f"Pronto, executei: {pedido.nome}.")
 
     def cancelar(self, token: str) -> RespostaChat:
         """O dono desistiu: o pedido some e nada é executado."""

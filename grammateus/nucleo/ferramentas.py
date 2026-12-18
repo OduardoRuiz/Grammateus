@@ -34,10 +34,11 @@ class ConfirmacaoNecessaria(Exception):
     chama 'executar' de novo com confirmado=True.
     """
 
-    def __init__(self, nome: str, argumentos: BaseModel) -> None:
+    def __init__(self, nome: str, argumentos: BaseModel, resumo: str | None = None) -> None:
         super().__init__("Esta ação grava dados e precisa da confirmação explícita do usuário.")
         self.nome = nome
         self.argumentos = argumentos
+        self.resumo = resumo  # frase legível para o dono (se a ferramenta souber descrever a ação)
 
 
 @dataclass(frozen=True)
@@ -49,6 +50,7 @@ class Ferramenta:
     argumentos: type[BaseModel]
     funcao: Callable[[Any, Any], dict[str, Any]]  # (contexto, argumentos validados)
     grava: bool = False  # True: altera dados, então exige confirmação antes de rodar
+    descrever: Callable[[Any, Any], str] | None = None  # (contexto, argumentos) -> frase para o pedido de confirmação
 
 
 class RegistroFerramentas:
@@ -96,8 +98,20 @@ class RegistroFerramentas:
             )  # 'msg' não traz o valor recebido
             raise ArgumentosInvalidos("Argumentos inválidos. " + "; ".join(problemas)) from None
         if ferramenta.grava and not confirmado:
-            raise ConfirmacaoNecessaria(nome, validados)
+            raise ConfirmacaoNecessaria(nome, validados, _descrever(ferramenta, contexto, validados))
         return ferramenta.funcao(contexto, validados)
+
+
+def _descrever(ferramenta: Ferramenta, contexto: Any, validados: BaseModel) -> str | None:
+    """Frase legível do pedido. Erro de negócio sobe (não vale pedir um 'sim' para algo que vai falhar)."""
+    if ferramenta.descrever is None:
+        return None
+    try:
+        return ferramenta.descrever(contexto, validados)
+    except ErroDeNegocio:
+        raise
+    except Exception:  # noqa: BLE001 - descrição é só enfeite: cai no resumo genérico
+        return None
 
 
 def _campo(local: tuple[int | str, ...]) -> str:

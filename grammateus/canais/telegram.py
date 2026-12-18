@@ -158,15 +158,15 @@ class BotTelegram:
         usuario_permitido: int,
         fabrica: sessionmaker,
         config: Configuracao,
-        hoje: Callable[[], date] = date.today,
-        agora: Callable[[], datetime] = datetime.now,
+        hoje: Callable[[], date] | None = None,
+        agora: Callable[[], datetime] | None = None,
     ) -> None:
         self._telegram = telegram
         self._usuario = usuario_permitido
         self._fabrica = fabrica
         self._config = config
-        self._hoje = hoje
-        self._agora = agora
+        self._agora = agora or config.agora_local  # relógio da máquina, no fuso configurado
+        self._hoje = hoje or (lambda: self._agora().date())
         self._anonimizador = anonimizador
         self._chat = Chat(llm, registro_do_telegram(), anonimizador, aviso_do_canal=AVISO_DO_CANAL)
         self._historico: list[Turno] = []

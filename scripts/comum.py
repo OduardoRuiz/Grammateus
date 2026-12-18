@@ -52,7 +52,7 @@ def executar(
         motor = criar_motor(config.caminho_banco)
         criar_tabelas(motor)
         sessao = criar_fabrica_sessao(motor)()
-        resultado = importar(sessao, anonimizador, caminho.read_bytes(), hoje or date.today())
+        resultado = importar(sessao, anonimizador, caminho.read_bytes(), hoje or config.hoje_local())
         sessao.commit()
     except (*erros_conhecidos, ArquivoDeEntradaInvalido, ConfiguracaoInvalida) as erro:
         print(f"Não importei nada: {erro}")
