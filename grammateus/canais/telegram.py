@@ -234,7 +234,7 @@ class BotTelegram:
             return "Não consegui responder agora. Tente de novo em instantes."
         except AnonimizacaoErro:
             return "Essa mensagem foi bloqueada pela anonimização e não foi enviada."
-        texto = resposta.texto[:MAX_RESPOSTA]
+        texto = resposta.texto.replace("**", "")[:MAX_RESPOSTA]  # o Telegram (texto simples) não renderiza negrito
         if resposta.pendente is not None:
             self._pendente = resposta.pendente
             texto = f"{texto[: MAX_RESPOSTA - len(PEDIDO_DE_SIM)]}{PEDIDO_DE_SIM}"  # o pedido de 'sim' nunca é cortado

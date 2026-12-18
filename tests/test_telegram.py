@@ -255,3 +255,9 @@ def test_novidades_com_resultado_que_nao_e_lista():
     cliente, _ = _cliente(lambda _: httpx.Response(200, json={"ok": True, "result": {"a": 1}}))
     with pytest.raises(ErroTelegram):
         cliente.novidades(0)
+
+
+def test_negrito_do_markdown_e_tirado_da_resposta(fabrica):
+    bot, tg = _bot(LLMFalso([texto("Resumo: **tudo certo** e **ok**")]), fabrica)
+    bot.processar(_msg(1, texto_="quanto gastei?"))
+    assert tg.enviadas == [(DONO, "Resumo: tudo certo e ok")]
