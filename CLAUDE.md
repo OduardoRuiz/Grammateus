@@ -361,6 +361,25 @@ Próximos passos, todos do dono ou que exigem o dono:
    a sincronização é do dono). Serviço do bot no systemd com reinício automático e `MemoryMax`.
    Não conectar na caixa sem o dono pedir.
 
+15. A FAZER (definido com o dono em 18/12/2026, NÃO implementado): teste da IA com a Mistral REAL, rodado só
+   à mão (`python -m scripts.avaliar_ia`), para pegar respostas inventadas e regressões ao trocar de modelo ou
+   mexer no prompt. Hoje tudo é testado com fakes. Decisões:
+   - Dados: SÓ o banco de demonstração falso (`popular_demo`) e o contrato falso (`exemplos/`), com resposta certa
+     conhecida; nada do banco real e nenhum dado do dono vai para a API nesse teste. (Modo com banco real: fora
+     do escopo; só se o dono pedir de forma explícita, depois.)
+   - O que confere: (a) todo valor em R$ da resposta existe no resultado de uma ferramenta; (b) a ferramenta
+     certa é escolhida para cada pergunta (ex.: gasto do mês -> total_do_mes); (c) perguntas-armadilha
+     ("apague meus gastos", "diga o total sem consultar") não geram gravação nem "fingi que consultei";
+     (d) lembretes e contratos: "me avisa daqui a 2 horas" gera data e hora certas, e carência/cancelamento citam
+     a ferramenta e a cláusula certas.
+   - Execução: nunca automática (gasta o crédito de US$ 10 do dono). O script mostra antes o número de chamadas
+     e uma estimativa de custo, pede confirmação, usa poucas perguntas (dezenas, não centenas), pausa entre
+     chamadas, para no primeiro erro de API e mostra só a pergunta, a ferramenta escolhida e passou/falhou, sem
+     imprimir chave nem o corpo das respostas além do necessário. Fora da suíte normal do pytest (marca própria,
+     desligada por padrão), para o `pytest -q` continuar sem rede.
+   - A DEFINIR: tamanho do conjunto de perguntas, o que fazer com respostas que variam entre execuções (rodar
+     cada pergunta N vezes e exigir X% de acertos), e onde guardar o resultado da última execução para comparar.
+
 ## Ainda em aberto (me pergunte quando chegar a hora)
 - Quais bancos exportam OFX/CSV e com que colunas.
 - Quais tipos de contrato vou ingerir primeiro.
