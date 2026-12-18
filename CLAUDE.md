@@ -261,8 +261,9 @@ Próximos passos, todos do dono ou que exigem o dono:
      regras de categoria).
    - Segurança (obrigatória antes de gravar pelo painel): hoje só 2 rotas gravam, cada uma com confirmação.
      Toda rota nova que grava exige confirmação explícita, proteção contra pedido vindo de outro site
-     (conferir Origin/Host e tipo JSON) e validação Pydantic (extra="forbid"). Sem login: a proteção é o
-     Tailscale com 2FA e aprovação de dispositivos, então isso passa a ser pré-requisito.
+     (conferir Origin/Host e tipo JSON) e validação Pydantic (extra="forbid"). O painel passa a ter LOGIN
+     PRÓPRIO com 2FA (item 10), que é pré-requisito para as rotas de gravação; o Tailscale (com 2FA e
+     aprovação de dispositivos) continua como segunda camada.
    - Dados: o bot e o painel escrevem no mesmo SQLite (WAL já ligado); o bot relê a tabela a cada volta,
      então o que o painel muda vale sem reiniciar. Texto de tarefa/lembrete passa pelo anonimizador.
    - Decisão técnica a tomar na hora: estender a tabela `lembretes` (campo de vencimento opcional,
@@ -271,6 +272,30 @@ Próximos passos, todos do dono ou que exigem o dono:
    - Ordem sugerida, uma etapa por vez, parando ao fim de cada: (a) esqueleto: renomear, abas por módulo e
      camada segura de rotas que gravam; (b) tarefas e lembretes; (c) limite e metas; (d) categorias e
      fixos; (e) contratos.
+
+10. A FAZER (definido com o dono em 18/12/2026, NÃO implementado): login e 2FA no painel. Vem ANTES das rotas
+   que gravam (item 9). Decisões:
+   - Um único usuário (o dono). Senha com hash forte (scrypt da biblioteca padrão) e segredo do 2FA no
+     banco (que já vai criptografado no backup). Criados por um script de configuração inicial
+     (`python -m scripts.configurar_acesso`), nunca por uma tela aberta; sem usuário configurado, o painel
+     recusa tudo (falha fechada).
+   - Segundo fator: (1ª etapa) TOTP de app autenticador (Google Authenticator, Aegis...), feito com a
+     biblioteca padrão (hmac/hashlib), sem dependência nova; o QR do cadastro precisaria de biblioteca
+     (conferir wheel armv7) ou se digita o segredo à mão. (2ª etapa) Passkey/Face ID (WebAuthn) como
+     alternativa: no login vale qualquer um dos dois. WebAuthn: conferir antes uma biblioteca (py_webauthn,
+     wheel armv7 não verificada) ou verificar com a `cryptography` que já temos; a passkey fica presa ao
+     endereço do site (pc.…ts.net x caixa), então ao migrar para a caixa se registra de novo.
+   - Sessão: cookie HttpOnly, SameSite=Strict e Secure (via HTTPS do tailscale serve), válido por 12 horas
+     sempre, com botão "sair" e "encerrar todas as sessões".
+   - Força bruta: atraso crescente e bloqueio temporário após falhas; mensagem igual para usuário/senha/código
+     errados; log só com contagem e hora, nunca com a senha ou o código.
+   - Recuperação: SÓ por comando local no PC ou na caixa (`python -m scripts.redefinir_acesso`), que exige
+     acesso à máquina. Sem códigos de uso único por enquanto. Atenção: se perder o acesso à máquina E ao
+     app, não há como entrar pelo painel (o banco continua acessível pela máquina).
+   - Escopo do login: o painel inteiro e o chat (hoje abertos). O bot do Telegram não passa por aqui (ele
+     já se limita ao user id do dono).
+   - Testes obrigatórios: senha errada, código errado/reutilizado/fora da janela, sessão vencida, cookie
+     adulterado, rota sem login (401), bloqueio por tentativas, e que nada sensível aparece em log.
 
 ## Ainda em aberto (me pergunte quando chegar a hora)
 - Quais bancos exportam OFX/CSV e com que colunas.
