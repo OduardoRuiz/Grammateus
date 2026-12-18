@@ -27,6 +27,7 @@ from grammateus.modulos.financeiro.servicos.consultas import meses_com_dados, pe
 from grammateus.modulos.financeiro.servicos.orcamento import LimiteNaoDefinido, limite_em_uso
 from grammateus.nucleo.anonimizador import AnonimizacaoErro, Anonimizador
 from grammateus.painel.acesso import instalar_acesso
+from grammateus.modulos.avisos.servicos.avisos import ultima_importacao
 from grammateus.painel.ajustes import instalar_ajustes
 from grammateus.painel.contratos import instalar_contratos
 from grammateus.painel.tarefas import instalar_tarefas
@@ -120,6 +121,18 @@ def _mentor(registro: RegistroFerramentas, contexto: Contexto) -> dict[str, Any]
         return {"disponivel": False, "motivo": "Defina o limite do mês em Ajustes para ver o mentor."}
 
 
+def _situacao_do_extrato(contexto: Contexto) -> dict[str, Any]:
+    """Quando foi a última importação e se já passou do prazo (o 'quanto posso gastar' fica errado sem ela)."""
+    ultima = ultima_importacao(contexto.sessao)
+    dias = (contexto.hoje - ultima).days if ultima is not None else None
+    return {
+        "ultima_importacao": ultima.isoformat() if ultima is not None else None,
+        "dias": dias,
+        "desatualizado": dias is not None and dias > contexto.config.aviso_extrato_dias,
+        "limite_dias": contexto.config.aviso_extrato_dias,
+    }
+
+
 def _visao_do_mes(registro: RegistroFerramentas, contexto: Contexto, mes: str) -> dict[str, Any]:
     """Tudo o que a tela mostra de um mês. O mentor e os fixos só existem para o mês de hoje."""
     faixa = _faixa_do_mes(mes)
@@ -136,6 +149,7 @@ def _visao_do_mes(registro: RegistroFerramentas, contexto: Contexto, mes: str) -
         "com_quem": executar("com_quem_mais_gastei", {**faixa, "limite": ITENS_NAS_LISTAS}, contexto),
         "por_dia": executar("gastos_por_dia", faixa, contexto),
         "limite_centavos": limite_em_uso(contexto.sessao, contexto.config.limite_mensal_centavos),
+        "extrato": _situacao_do_extrato(contexto),
         "mentor": _mentor(registro, contexto) if mes_atual else None,
         "fixos": executar("gastos_fixos", {}, contexto) if mes_atual else None,
     }
