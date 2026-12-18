@@ -101,7 +101,9 @@ def preparar(
         print(aviso)
     motor = criar_motor(caminho)
     criar_tabelas(motor)  # só acrescenta tabelas que faltam (ex.: contratos); nunca cria o arquivo
-    app = criar_app(config, criar_fabrica_sessao(motor), chat=chat, embeddings=embeddings or _embeddings(config))
+    app = criar_app(
+        config, criar_fabrica_sessao(motor), chat=chat, embeddings=embeddings or _embeddings(config), hoje=config.hoje_local
+    )
     return app, porta
 
 

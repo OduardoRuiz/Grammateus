@@ -76,19 +76,54 @@ def quando_do_pedido(args: ArgsCriarLembrete, agora: datetime) -> datetime:
     return quando
 
 
+DIAS_DA_SEMANA = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
+
+
+def rotulo_do_dia(quando: datetime, agora: datetime) -> str:
+    """'hoje', 'amanhã' ou 'sexta, 25/12' (com o ano se não for o atual)."""
+    dias = (quando.date() - agora.date()).days
+    if dias == 0:
+        return "hoje"
+    if dias == 1:
+        return "amanhã"
+    data = f"{quando:%d/%m}" if quando.year == agora.year else f"{quando:%d/%m/%Y}"
+    return f"{DIAS_DA_SEMANA[quando.weekday()]}, {data}"
+
+
+def _modo(repete: bool, cobra: bool) -> str:
+    return (" Repete todo dia." if repete else "") + (" Vou cobrar o 'feito'." if cobra else "")
+
+
+def _descrever_criar(contexto: Contexto, args: ArgsCriarLembrete) -> str:
+    """Frase do pedido de confirmação, já com o horário calculado pelo código."""
+    agora = _agora(contexto)
+    quando = quando_do_pedido(args, agora)
+    if quando <= agora:
+        raise agenda.LembreteInvalido("Esse horário já passou.")
+    return f"Agendar «{args.texto}» para {rotulo_do_dia(quando, agora)} às {quando:%H:%M}.{_modo(args.repete_diario, args.exige_confirmacao)}"
+
+
 def _criar_lembrete(contexto: Contexto, args: ArgsCriarLembrete) -> dict[str, Any]:
     agora = _agora(contexto)
     quando = quando_do_pedido(args, agora)
     lembrete = agenda.criar(
         contexto.sessao, args.texto, quando, agora, repete_diario=args.repete_diario, exige_confirmacao=args.exige_confirmacao
     )
-    return {"agendado_para": f"{lembrete.proximo_em:%d/%m/%Y %H:%M}", "texto": lembrete.texto}
+    return {
+        "agendado_para": f"{lembrete.proximo_em:%d/%m/%Y %H:%M}",
+        "texto": lembrete.texto,
+        "mensagem": f"Agendado para {rotulo_do_dia(quando, agora)} às {quando:%H:%M}: «{lembrete.texto}».{_modo(args.repete_diario, args.exige_confirmacao)}",
+    }
+
+
+def _descrever_cancelar(contexto: Contexto, args: ArgsCancelarLembrete) -> str:
+    return f"Cancelar o lembrete «{agenda.achar_por_trecho(contexto.sessao, args.trecho).texto}»."
 
 
 def _cancelar_lembrete(contexto: Contexto, args: ArgsCancelarLembrete) -> dict[str, Any]:
     lembrete = agenda.achar_por_trecho(contexto.sessao, args.trecho)
     agenda.cancelar(contexto.sessao, lembrete.id)
-    return {"cancelado": lembrete.texto}
+    return {"cancelado": lembrete.texto, "mensagem": f"Cancelado: «{lembrete.texto}»."}
 
 
 def _listar_lembretes(contexto: Contexto, _args: ArgsSemParametros) -> dict[str, Any]:
@@ -122,6 +157,7 @@ FERRAMENTAS: tuple[Ferramenta, ...] = (
         argumentos=ArgsCriarLembrete,
         funcao=_criar_lembrete,
         grava=True,
+        descrever=_descrever_criar,
     ),
     Ferramenta(
         nome="cancelar_lembrete",
@@ -129,6 +165,7 @@ FERRAMENTAS: tuple[Ferramenta, ...] = (
         argumentos=ArgsCancelarLembrete,
         funcao=_cancelar_lembrete,
         grava=True,
+        descrever=_descrever_cancelar,
     ),
 )
 

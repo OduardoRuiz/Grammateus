@@ -6,4 +6,5 @@ sqlalchemy==2.1.10
 pytest==9.2.0
 httpx==0.29.0
 cryptography==51.0.1  # backup criptografado (tem wheel armv7: manylinux_2_31_armv7l)
-pypdf==7.4.0  # PDF dos contratos (Python puro)
+pypdf==7.4.0
+tzdata==2026.6  # PDF dos contratos (Python puro)

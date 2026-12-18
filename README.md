@@ -191,9 +191,9 @@ ligar pro médico", "não precisa mais lembrar do lixo", "o que tenho agendado?"
 depois do seu "sim"** no Telegram (qualquer outra coisa que você escrever descarta o pedido). Os dois
 caminhos convivem: os comandos continuam funcionando sem IA e sem enviar nada à Mistral. No caminho com IA,
 o texto da conversa (já anonimizado) vai para a API da Mistral. Confira a data e a hora no pedido antes de
-responder "sim": é a IA quem entende "sexta" ou "semana que vem".
+responder "sim": é a IA quem entende "sexta" ou "semana que vem". O pedido já vem escrito com o dia e a hora que o código calculou (ex.: "Agendar «lixo» para hoje às 17:00"), e depois do "sim" o bot confirma com a mesma frase clara.
 
-Os horários são os do relógio da máquina onde o bot roda. O texto do lembrete passa pelo anonimizador antes
+Os horários seguem o fuso do `.env` (`FUSO_HORARIO`, padrão `America/Sao_Paulo`), aplicado ao relógio da máquina onde o bot roda (que precisa estar certo). O texto do lembrete passa pelo anonimizador antes
 de ser gravado, mas o Telegram não é criptografado de ponta a ponta: use textos genéricos (sem nome de remédio,
 valores ou dados sensíveis). Se o bot ficar desligado, o aviso sai atrasado quando voltar (uma vez só).
 

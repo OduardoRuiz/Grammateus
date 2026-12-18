@@ -1,8 +1,10 @@
 """Configuração do projeto: lê o .env e valida os valores."""
 
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, SecretStr, ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -43,6 +45,34 @@ class Configuracao(BaseSettings):
     # Nomes pelos quais o painel aceita ser chamado, além de localhost (ex.: o nome do
     # Tailscale), separados por vírgula. Protege contra páginas de terceiros no navegador.
     painel_hosts: str = ""
+    # Fuso dos horários (lembretes, "hoje"). Nome da lista IANA; vazio = America/Sao_Paulo.
+    fuso_horario: str = "America/Sao_Paulo"
+
+    @field_validator("fuso_horario")
+    @classmethod
+    def _fuso_valido(cls, valor: str) -> str:
+        """O fuso tem que existir (no Windows, precisa do pacote tzdata)."""
+        valor = valor.strip() or "America/Sao_Paulo"
+        try:
+            ZoneInfo(valor)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise ConfiguracaoInvalida(
+                "FUSO_HORARIO inválido: use um nome como America/Sao_Paulo (no Windows, instale o pacote tzdata)."
+            ) from None
+        return valor
+
+    @property
+    def fuso(self) -> ZoneInfo:
+        """O fuso configurado."""
+        return ZoneInfo(self.fuso_horario)
+
+    def agora_local(self) -> datetime:
+        """Agora no fuso configurado, sem informação de fuso (é assim que os horários ficam no banco)."""
+        return datetime.now(self.fuso).replace(tzinfo=None)
+
+    def hoje_local(self) -> date:
+        """A data de hoje no fuso configurado."""
+        return self.agora_local().date()
 
     @field_validator("backup_senha", "backup_destino", "telegram_token", "telegram_usuario", mode="before")
     @classmethod

@@ -61,7 +61,8 @@ def main(
             return _restaurar(argumentos[1:], pedir_senha)
         if argumentos:
             raise ArgumentosInvalidos(USO)
-        return _fazer(config or carregar_configuracao(), agora or datetime.now())
+        config = config or carregar_configuracao()
+        return _fazer(config, agora or config.agora_local())
     except ArgumentosInvalidos as erro:
         print(erro)
         return 2
