@@ -297,6 +297,35 @@ Próximos passos, todos do dono ou que exigem o dono:
    - Testes obrigatórios: senha errada, código errado/reutilizado/fora da janela, sessão vencida, cookie
      adulterado, rota sem login (401), bloqueio por tentativas, e que nada sensível aparece em log.
 
+11. A FAZER (definido com o dono em 18/12/2026, NÃO implementado): upload de arquivos pelo painel, com
+   ingestão automática. Depende do login (item 10) e da camada segura de rotas que gravam (item 9a). Decisões:
+   - Tipos aceitos: extrato OFX, fatura do cartão (xlsx do Itaú) e contratos (PDF/MD/TXT). CSV fica de fora
+     (não existe importador de CSV; seria etapa própria, e precisa ver as colunas). O tipo é reconhecido
+     pelo conteúdo, não pelo nome; se não for reconhecido, recusa com mensagem clara.
+   - O original NUNCA é gravado em disco: é lido da requisição na memória, anonimizado e descartado.
+     CONTRADIZ a regra 3 deste arquivo (originais só em `PASTA_DADOS/entrada/`, que é a única pasta que o
+     anonimizador lê): ao implementar, atualizar a regra 3 para "ou na memória, via upload autenticado".
+     O original continua nos Downloads do dono, e apagar de lá é com ele (o sistema nunca apaga original).
+   - Fluxo em duas fases, com PRÉVIA: (1) envio -> o servidor lê, anonimiza (falha fechada) e confere
+     (soma do subtotal do cartão, conta reconhecida pelo rótulo do .env, duplicatas) e mostra o resumo: nº de
+     lançamentos, período, total, quantas são novas e quantas já existem; (2) o dono clica em Confirmar e
+     só então grava. Entre as duas fases o servidor guarda só o resultado JÁ ANONIMIZADO e o sha256, em
+     memória, com token de uso único, validade curta (como os pedidos do chat) e limite de pendentes.
+   - Contratos: a prévia mostra páginas, nº de trechos e o aviso de que o texto anonimizado vai para a
+     Mistral (ficha e embeddings); a chamada à API só acontece depois do Confirmar. A ficha nasce NÃO
+     revisada e a tela mostra "aguardando revisão"; aprovar continua sendo ato do dono, na aba Contratos.
+     Apelido e tipo do contrato vêm de campos do formulário (validados), nunca do nome do arquivo.
+   - Segurança do upload: só com login; tamanho máximo (os importadores já limitam o xlsx a 20 MiB; usar o
+     mesmo teto e ler com limite, sem carregar tudo antes de checar); o nome do arquivo é só rótulo de tela,
+     nunca vira caminho; tipo conferido pelo conteúdo; xlsx lido só com a biblioteca padrão (já é assim);
+     proteção contra pedido de outro site; mensagens de erro e logs só com contagens, nunca trechos.
+   - Reaproveitar os serviços de importação existentes (o painel e os scripts chamam o mesmo serviço, sem
+     duplicar regra); mover para `servicos/` o que hoje estiver só nos scripts. Idempotência continua: subir o
+     mesmo arquivo duas vezes não duplica (UNIQUE + aviso de reimportação pelo sha256).
+   - Onde roda (PC ou caixa) ficou em aberto: se rodar na caixa, o original passa pela RAM da caixa (~970 MB),
+     então os limites de tamanho e o processamento em memória são obrigatórios; se rodar no PC, só o banco
+     anonimizado vai para a caixa. Decidir na implantação.
+
 ## Ainda em aberto (me pergunte quando chegar a hora)
 - Quais bancos exportam OFX/CSV e com que colunas.
 - Quais tipos de contrato vou ingerir primeiro.
