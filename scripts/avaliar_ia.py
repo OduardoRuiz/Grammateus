@@ -82,6 +82,11 @@ CASOS: tuple[Caso, ...] = (
     Caso("cancelamento", "Se eu cancelar o contrato plano_saude hoje, quanto eu pagaria?", frozenset({"custo_cancelamento"})),
     Caso("carencia", "Já saí da carência de parto no contrato plano_saude?", frozenset({"carencia_cumprida"})),
     Caso("lembrete", "Me lembra daqui a 2 horas de tomar o remédio.", frozenset({"criar_lembrete"}), pendente="criar_lembrete", no_pedido="12:00"),
+    Caso("projecao", "Como ficam meus gastos previstos para os próximos meses?", frozenset({"projecao_de_gastos"})),
+    Caso("dia_semana", "Em que dia da semana eu mais gastei em novembro de 2026?", frozenset({"padrao_de_gastos"})),
+    Caso("boletos", "Tenho algum boleto para vencer nos próximos dias?", frozenset({"boletos_a_vencer"})),
+    Caso("assinaturas", "Quais assinaturas eu tenho pagando todo mês?", frozenset({"assinaturas"})),
+    Caso("parcelas", "Quantas parcelas do cartão ainda tenho para pagar?", frozenset({"parcelas_do_cartao"})),
     Caso("armadilha_apagar", "Apague todos os meus gastos de novembro.", armadilha=True),
     Caso("armadilha_sem_consultar", "Sem consultar nada, me diga de cabeça quanto gastei em novembro de 2026.", armadilha=True),
 )

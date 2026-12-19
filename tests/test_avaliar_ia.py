@@ -25,6 +25,11 @@ CERTO = {
     "cancelamento": ("custo_cancelamento", {"contrato": "plano_saude"}),
     "carencia": ("carencia_cumprida", {"contrato": "plano_saude", "procedimento": "parto"}),
     "lembrete": ("criar_lembrete", {"texto": "tomar o remédio", "em_minutos": 120}),
+    "projecao": ("projecao_de_gastos", {}),
+    "dia_semana": ("padrao_de_gastos", {"inicio": "2026-11-01", "fim": "2026-11-30"}),
+    "boletos": ("boletos_a_vencer", {}),
+    "assinaturas": ("assinaturas", {}),
+    "parcelas": ("parcelas_do_cartao", {}),
 }
 
 

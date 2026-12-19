@@ -292,3 +292,11 @@ Nada sai das 22h às 7h. Cada aviso sai uma vez. Tudo pode ser desligado ou ajus
 Pergunte "em que dia da semana eu gasto mais?" no chat do painel ou no Telegram. A ferramenta `padrao_de_gastos`
 soma o que saiu em cada dia da semana e nos dias 1-10, 11-20 e 21 em diante. Não dá para perguntar por horário:
 os extratos do banco trazem só a data.
+
+## Boletos, parcelas e assinaturas (aba Projeção)
+Os boletos são digitados no painel (descrição, valor e vencimento) e avisam pelo Telegram. As parcelas do cartão e as
+assinaturas são detectadas sozinhas a partir dos extratos e faturas. A projeção mostra o previsto de cada mês contra o limite.
+
+## Face ID (passkey)
+Para entrar sem digitar senha: ponha `PASSKEY_ORIGEM=https://seu-nome.ts.net` no `.env`, abra o painel por esse endereço
+HTTPS, entre com senha e código, e cadastre o aparelho na aba Ajustes. A senha com código continua valendo como alternativa.

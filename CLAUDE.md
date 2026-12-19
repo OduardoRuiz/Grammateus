@@ -222,7 +222,7 @@ conferir se existe wheel para armv7 antes de propor. Python 3.12 na caixa, via
 9. Telegram como atalho com respostas agregadas (opcional, por último).
 
 ## Onde paramos (18/12/2026, fim do dia) e próximos passos
-Desde 17/12 ficaram prontos e testados com dados FALSOS (suíte: 1428 testes; mutação em cada módulo novo, só
+Desde 17/12 ficaram prontos e testados com dados FALSOS (suíte: 1766 testes; mutação em cada módulo novo, só
 sobreviventes equivalentes): migração de esquema do banco (16), login com senha + 2FA (10, 1ª fase), painel com abas
 (Finanças, Chat, Tarefas e lembretes, Contratos, Ajustes), tarefas com cobrança pelo Telegram (9b), upload de
 extrato/fatura/contrato com prévia (11), limite do mês editável e aba Contratos com aprovação da ficha (9c, 9e),
@@ -356,7 +356,7 @@ Próximos passos, todos do dono ou que exigem o dono:
    - Regras comuns: "hoje" e "agora" vêm do sistema; cada aviso proativo pode ser desligado no .env (ou, depois,
      na aba Ajustes); nada de aviso fora de um horário silencioso (A DEFINIR, ex.: 22h às 7h); sem
      conteúdo detalhado nem nomes de terceiros nas mensagens.
-13. A FAZER (ideia aceita pelo dono em 18/12/2026; detalhes A DEFINIR): mentor financeiro mais completo.
+13. FEITO em 18/12/2026 (ver item 20): mentor financeiro mais completo (ideia aceita pelo dono; o texto abaixo é o plano original).
    - Contas a pagar: boletos e vencimentos com lembrete, parcelas do cartão (compra parcelada: quantas faltam e
      quanto pesa nos próximos meses) e assinaturas (detectar cobranças recorrentes pequenas e listá-las).
      A DEFINIR: como entram os boletos (digitados no painel? lidos da fatura?) e se parcelas aparecem no
@@ -438,6 +438,26 @@ Próximos passos, todos do dono ou que exigem o dono:
    mês do FECHAMENTO, não do pagamento), comparação com o limite do mês.
 
 19. FEITO em 18/12/2026 (`financeiro/servicos/padroes.py`, ferramenta `padrao_de_gastos`, valendo no chat do painel e no Telegram, só totais): gastos por DIA DA SEMANA (total, ocorrências no período e média) e por parte do mês (dias 1-10, 11-20, 21 em diante). NÃO existe consulta por HORÁRIO: conferido em 18/12/2026 que o OFX do Itaú traz hora fixa igual em todos os lançamentos e a fatura xlsx só tem o dia; a IA é instruída a dizer isso. Open Finance (via agregador) foi descartado por privacidade: os dados passariam por terceiro antes da anonimização.
+20. FEITO em 18/12/2026 (commits `e796cb2`, `05cd641`, `f517824` e o desta etapa; suíte 1766; mutação em cada módulo, só sobreviventes equivalentes):
+   - Mentor completo: BOLETOS digitados no painel (tabela `boletos`, aba Projeção; aviso no Telegram 3 dias antes, no dia e
+     atrasado, só valor e data), PARCELAS do cartão (lidas da coluna "Parcelamento" da fatura xlsx; o sufixo " PARC 03/10" fica
+     na descrição; só mostram peso por mês, não somam na projeção), ASSINATURAS (3 dos 4 meses completos, valor parecido, até
+     R$ 300) e CATEGORIZAÇÃO QUE APRENDE (ao reclassificar, o painel propõe virar palavra-chave; grava só com confirmação).
+   - Projeção melhor: entram os fixos detectados (o dono pode tirar um com "Não é fixo"), boletos e comparação com o limite do mês
+     (previsto e sobra). Ferramentas novas da IA: `boletos_a_vencer` (também no Telegram), `assinaturas` e `parcelas_do_cartao`
+     (só painel/chat). A fatura xlsx REAL pode não trazer a coluna "Parcelamento" no formato que suportamos ("03 de 10" ou "3/10"):
+     conferir na primeira fatura real.
+   - Lembretes editáveis no painel (texto, dia, hora, repetição e cobrança do "feito"); lembrete de uma tarefa se edita pela tarefa.
+   - Face ID/passkey (item 10, 2ª fase) FEITO com a `cryptography` (sem dependência nova; CBOR escrito à mão; ES256, exige
+     verificação do usuário, sem conferir atestação; desafio de uso único; mesmo bloqueio por falhas do login; até 10 aparelhos).
+     Liga com `PASSKEY_ORIGEM` no `.env` (endereço HTTPS do `tailscale serve`, ex.: `https://nome.ts.net`); sem ela fica desligado.
+     Cada aparelho é cadastrado na aba Ajustes (precisa abrir pelo HTTPS) e a passkey fica presa ao endereço (ao migrar para a
+     caixa, cadastrar de novo). Testado só com aparelho FALSO: A TESTAR NO IPHONE REAL do dono.
+   - Estudo do disco criptografado em `implantacao/ESTUDO_DISCO_CRIPTOGRAFADO.md`: recomendação = endurecer sem criptografar
+     (B) e, se quiser proteção contra roubo, LUKS só nos dados com desbloqueio manual depois de queda de energia (C.1). Decisão do
+     dono ainda aberta; nada implementado nem feito na caixa.
+   - Teste com a Mistral real (`scripts.avaliar_ia`) ampliado para 17 perguntas (projeção, dia da semana, boletos, assinaturas,
+     parcelas): 17/17 na rodada de 18/12/2026 (~31 chamadas, estimativa US$ 0,08, só dados falsos).
 
 ## Ainda em aberto (me pergunte quando chegar a hora)
 - Quais bancos exportam OFX/CSV e com que colunas.
