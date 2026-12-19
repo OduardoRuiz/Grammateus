@@ -4,7 +4,7 @@
 // Usa: $, buscar, mostrarErro, MOEDA, reaisParaCentavos, carregarProjecao (outros arquivos).
 
 const dataDoBoleto = (iso) => iso.split("-").reverse().join("/");
-const dinheiro = (centavos) => MOEDA.format(centavos / 100);
+const reaisDoMentor = (centavos) => MOEDA.format(centavos / 100);
 
 async function gravarBoleto(caminho, corpo) {
   mostrarErro("boleto-erro", "");
@@ -46,7 +46,7 @@ function miniBotao(rotulo, aoClicar) {
   return b;
 }
 
-function vazio(texto) {
+function mentorVazio(texto) {
   const li = document.createElement("li");
   li.textContent = texto;
   return li;
@@ -58,34 +58,34 @@ function mostrarMentor(d) {
       ? d.boletos.map((b) =>
           itemMentor(
             `${dataDoBoleto(b.vencimento)} · ${b.descricao}${b.atrasado ? " (ATRASADO)" : ""}`,
-            dinheiro(b.valor_centavos),
+            reaisDoMentor(b.valor_centavos),
             miniBotao("Paguei", () => gravarBoleto("/api/boletos/pagar", { id: b.id })),
             miniBotao("Apagar", () => {
               if (window.confirm(`Apagar o boleto "${b.descricao}"?`)) gravarBoleto("/api/boletos/apagar", { id: b.id });
             }),
           ),
         )
-      : [vazio("Nenhum boleto a pagar.")]),
+      : [mentorVazio("Nenhum boleto a pagar.")]),
   );
   $("boleto-pagos").hidden = !d.boletos_pagos.length;
   $("boleto-pagos-lista").replaceChildren(
     ...d.boletos_pagos.map((b) =>
       itemMentor(
         `${b.descricao} (pago em ${dataDoBoleto(b.pago_em)})`,
-        dinheiro(b.valor_centavos),
+        reaisDoMentor(b.valor_centavos),
         miniBotao("Desfazer", () => gravarBoleto("/api/boletos/desfazer", { id: b.id })),
       ),
     ),
   );
   $("assinatura-lista").replaceChildren(
     ...(d.assinaturas.length
-      ? d.assinaturas.map((a) => itemMentor(a.nome, `${dinheiro(a.valor_mensal_centavos)}/mês (${dinheiro(a.por_ano_centavos)}/ano)`))
-      : [vazio("Nenhuma assinatura detectada (precisa de pelo menos 3 meses de extrato).")]),
+      ? d.assinaturas.map((a) => itemMentor(a.nome, `${reaisDoMentor(a.valor_mensal_centavos)}/mês (${reaisDoMentor(a.por_ano_centavos)}/ano)`))
+      : [mentorVazio("Nenhuma assinatura detectada (precisa de pelo menos 3 meses de extrato).")]),
   );
   $("parcela-lista").replaceChildren(
     ...(d.parcelamentos.length
-      ? d.parcelamentos.map((p) => itemMentor(`${p.loja}: faltam ${p.restantes} de ${p.total}`, `${dinheiro(p.valor_centavos)} por parcela`))
-      : [vazio("Nenhuma compra parcelada em andamento.")]),
+      ? d.parcelamentos.map((p) => itemMentor(`${p.loja}: faltam ${p.restantes} de ${p.total}`, `${reaisDoMentor(p.valor_centavos)} por parcela`))
+      : [mentorVazio("Nenhuma compra parcelada em andamento.")]),
   );
 }
 

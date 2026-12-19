@@ -40,6 +40,23 @@ def _ler_centavos(valor: str, numero: int) -> int:
         raise OfxInvalido(f"Transação {numero}: valor inválido.") from None
 
 
+BLOCO_SALDO = re.compile(r"<LEDGERBAL>(.*?)(?:</LEDGERBAL>|<AVAILBAL>|</STMTRS>|$)", re.DOTALL | re.IGNORECASE)
+
+
+def _saldo_final(texto: str) -> tuple[int | None, date | None]:
+    """O saldo do banco (LEDGERBAL) e a data dele. Se faltar ou estiver estranho, devolve (None, None): é opcional."""
+    achado = BLOCO_SALDO.search(texto)
+    if achado is None:
+        return None, None
+    campos = _campos(achado.group(1))
+    if "BALAMT" not in campos or "DTASOF" not in campos:
+        return None, None
+    try:
+        return _ler_centavos(campos["BALAMT"], 0), _ler_data(campos["DTASOF"], 0)
+    except OfxInvalido:
+        return None, None
+
+
 def ler_ofx(texto: str) -> ExtratoLido:
     """Lê o OFX e devolve a conta bruta e os lançamentos (texto ainda original)."""
     conta = _campos(texto).get("ACCTID")
@@ -58,4 +75,5 @@ def ler_ofx(texto: str) -> ExtratoLido:
                 fitid=campos.get("FITID") or None,
             )
         )
-    return ExtratoLido(conta_bruta=conta, transacoes=transacoes)
+    saldo, saldo_em = _saldo_final(texto)
+    return ExtratoLido(conta_bruta=conta, transacoes=transacoes, saldo_final_centavos=saldo, saldo_final_em=saldo_em)

@@ -142,7 +142,8 @@ def test_so_aceita_leitura(cliente, metodo, caminho):
 def test_a_ferramenta_que_grava_nao_existe_no_painel():
     nomes = [d["function"]["name"] for d in _registro_so_leitura().descricoes()]
     assert "reclassificar_categoria" not in nomes
-    assert len(nomes) == 14
+    assert len(nomes) == 16
+    assert {"saldo_da_conta", "quanto_ate_o_salario"} <= set(nomes)
 
 
 def test_nao_ha_rota_de_ferramentas_nem_de_escrita(cliente):
@@ -260,13 +261,13 @@ def test_pagina_tem_uma_aba_e_uma_secao_para_cada_modulo(cliente):
     html = cliente.get("/").text
     abas = re.findall(r'data-aba="(\w+)"', html)
     secoes = re.findall(r'data-secao="(\w+)"', html)
-    assert abas == secoes == ["financas", "chat", "projecao", "tarefas", "contratos", "ajustes"]
+    assert abas == secoes == ["financas", "chat", "projecao", "contas", "tarefas", "contratos", "ajustes"]
     assert "/estaticos/abas.js" in html and "Seu centro de controle" in html
 
 
 def test_script_das_abas_conhece_os_mesmos_modulos(cliente):
     js = cliente.get("/estaticos/abas.js").text
-    assert 'const ABAS = ["financas", "chat", "projecao", "tarefas", "contratos", "ajustes"];' in js
+    assert 'const ABAS = ["financas", "chat", "projecao", "contas", "tarefas", "contratos", "ajustes"];' in js
     assert "aba:mostrada" in js and "textContent" not in js  # sem montar HTML na mão
 
 

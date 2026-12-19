@@ -30,6 +30,7 @@ from grammateus.painel.acesso import instalar_acesso
 from grammateus.modulos.avisos.servicos.avisos import ultima_importacao
 from grammateus.painel.ajustes import instalar_ajustes
 from grammateus.painel.categorias import instalar_categorias
+from grammateus.painel.contas import instalar_contas
 from grammateus.painel.metas import instalar_metas
 from grammateus.painel.mentor import instalar_mentor
 from grammateus.painel.projecao import instalar_projecao
@@ -299,6 +300,7 @@ def criar_app(
     instalar_metas(app, fabrica, hoje)
     instalar_projecao(app, fabrica, hoje, anonimizador, config)
     instalar_mentor(app, fabrica, hoje, anonimizador)
+    instalar_contas(app, fabrica, hoje, anonimizador, config)
     instalar_upload(app, fabrica, hoje, anonimizador, llm, embeddings, relogio_do_upload)
 
     @app.get("/", include_in_schema=False)

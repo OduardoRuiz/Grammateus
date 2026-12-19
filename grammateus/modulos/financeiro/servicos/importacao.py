@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from grammateus.modulos.financeiro.esquemas import TransacaoLida
-from grammateus.modulos.financeiro.modelos import TIPO_CONTA, ArquivoImportado, Conta, Transacao
+from grammateus.modulos.financeiro.modelos import TIPO_CONTA, ArquivoImportado, Conta, SaldoDoBanco, Transacao
 from grammateus.modulos.financeiro.servicos.leitor_ofx import ler_ofx
 from grammateus.modulos.financeiro.servicos.memo import separar_memo
 from grammateus.nucleo.anonimizador import Anonimizador
@@ -107,12 +107,32 @@ def _chaves_existentes(sessao: Session, conta: Conta, linhas: list[Transacao]) -
     return {tuple(linha) for linha in sessao.execute(consulta)}
 
 
+def _guardar_saldo_do_banco(sessao: Session, conta: Conta, saldo: tuple[date, int] | None) -> None:
+    """Guarda o saldo final que o arquivo informou (só data e número) para sugerir a conciliação."""
+    if saldo is None:
+        return
+    existente = sessao.scalar(
+        select(SaldoDoBanco).where(SaldoDoBanco.conta_id == conta.id, SaldoDoBanco.data == saldo[0])
+    )
+    if existente is None:
+        sessao.add(SaldoDoBanco(conta_id=conta.id, data=saldo[0], saldo_centavos=saldo[1]))
+    else:
+        existente.saldo_centavos = saldo[1]
+
+
 def gravar_linhas(
-    sessao: Session, rotulo: str, tipo: str, linhas: list[Transacao], sha: str, hoje: date
+    sessao: Session,
+    rotulo: str,
+    tipo: str,
+    linhas: list[Transacao],
+    sha: str,
+    hoje: date,
+    saldo_do_banco: tuple[date, int] | None = None,
 ) -> ResultadoImportacao:
     """Grava só as linhas novas e registra o arquivo. Quem chama faz o commit."""
     conta = _obter_conta(sessao, rotulo, tipo)
     existentes = _chaves_existentes(sessao, conta, linhas)
+    _guardar_saldo_do_banco(sessao, conta, saldo_do_banco)
     novas = [
         linha
         for linha in linhas
@@ -153,6 +173,7 @@ class PreparoExtrato:
     tipo: str
     linhas: list[Transacao]
     sha: str
+    saldo_do_banco: tuple[date, int] | None = None  # (data, centavos) do LEDGERBAL, se o arquivo trouxe
 
 
 class PreviaExtrato(BaseModel):
@@ -181,7 +202,10 @@ def preparar_ofx(sessao: Session, anonimizador: Anonimizador, conteudo: bytes) -
     if rotulo is None:
         raise ContaNaoRegistrada("A conta do arquivo não está registrada no .env (ANON__CONTA_...).")
     linhas = preparar_linhas(extrato.transacoes, anonimizador)  # qualquer vazamento aborta aqui
-    return PreparoExtrato(rotulo, TIPO_CONTA, linhas, sha)
+    saldo = None
+    if extrato.saldo_final_centavos is not None and extrato.saldo_final_em is not None:
+        saldo = (extrato.saldo_final_em, extrato.saldo_final_centavos)
+    return PreparoExtrato(rotulo, TIPO_CONTA, linhas, sha, saldo)
 
 
 def previa_extrato(sessao: Session, preparo: PreparoExtrato) -> PreviaExtrato:
@@ -209,7 +233,7 @@ def previa_extrato(sessao: Session, preparo: PreparoExtrato) -> PreviaExtrato:
 
 def gravar_preparo(sessao: Session, preparo: PreparoExtrato, hoje: date) -> ResultadoImportacao:
     """Grava o que a prévia mostrou. Quem chama faz o commit."""
-    return gravar_linhas(sessao, preparo.rotulo, preparo.tipo, preparo.linhas, preparo.sha, hoje)
+    return gravar_linhas(sessao, preparo.rotulo, preparo.tipo, preparo.linhas, preparo.sha, hoje, preparo.saldo_do_banco)
 
 
 def importar_ofx(

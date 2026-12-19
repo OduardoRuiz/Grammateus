@@ -19,6 +19,7 @@
   <script src="/estaticos/metas.js" defer></script>
   <script src="/estaticos/projecao.js" defer></script>
   <script src="/estaticos/mentor.js" defer></script>
+  <script src="/estaticos/contas.js" defer></script>
   <script src="/estaticos/passkey.js" defer></script>
   <script src="/estaticos/abas.js" defer></script>
 </head>
@@ -35,6 +36,7 @@
       <button type="button" data-aba="financas" class="ativa" aria-pressed="true">Finanças</button>
       <button type="button" data-aba="chat" aria-pressed="false">Chat</button>
       <button type="button" data-aba="projecao" aria-pressed="false">Projeção</button>
+      <button type="button" data-aba="contas" aria-pressed="false">Contas</button>
       <button type="button" data-aba="tarefas" aria-pressed="false">Tarefas</button>
       <button type="button" data-aba="contratos" aria-pressed="false">Contratos</button>
       <button type="button" data-aba="ajustes" aria-pressed="false">Ajustes</button>
@@ -102,6 +104,76 @@
     <p id="gasto-erro" class="erro" role="alert" hidden></p>
     <h2 class="subtitulo">Gastos cadastrados</h2>
     <ul id="gasto-lista" class="lista"></ul>
+  </section>
+  <section id="contas" class="modulo" data-secao="contas" hidden aria-label="Contas">
+    <p class="dica">O saldo é calculado: saldo de abertura + extrato importado + lançamentos manuais. De tempos em tempos
+      <strong>concilie</strong>: informe o saldo que o banco mostra e o app compara. A diferença vira um lançamento de
+      ajuste (o passado nunca é reescrito) e só a conciliação mais recente pode ser desfeita. Lançamentos manuais e ajustes
+      mexem no saldo, mas não entram nas estatísticas de gasto. O saldo não é enviado ao Telegram.</p>
+    <p id="contas-erro" class="erro" role="alert" hidden></p>
+    <p id="contas-vazio" class="dica" hidden>Nenhuma conta corrente ainda. Importe um extrato OFX em Ajustes.</p>
+    <div id="contas-corpo" hidden>
+      <label class="dica">Conta <select id="contas-conta" aria-label="Conta"></select></label>
+      <p id="contas-saldo" class="grande"></p>
+      <p id="contas-resumo" class="dica"></p>
+      <ul id="contas-alertas" class="lista"></ul>
+
+      <h2 class="subtitulo">Saldo de abertura</h2>
+      <p class="dica">O saldo da conta no fim de um dia (ex.: o saldo que o banco mostra hoje). O app só soma o que vem depois dessa data.</p>
+      <form id="abertura-form" class="form-linha" autocomplete="off">
+        <input id="abertura-data" type="date" aria-label="Data do saldo" required>
+        <input id="abertura-valor" type="text" inputmode="decimal" placeholder="saldo, ex.: 1500,00" aria-label="Saldo em reais" required>
+        <button type="submit">Definir abertura</button>
+      </form>
+
+      <div id="contas-operacoes" hidden>
+        <h2 class="subtitulo">Conciliar com o banco</h2>
+        <form id="conciliar-form" class="form-linha" autocomplete="off">
+          <input id="conciliar-data" type="date" aria-label="Dia do saldo do banco" required>
+          <input id="conciliar-valor" type="text" inputmode="decimal" placeholder="saldo do banco" aria-label="Saldo do banco em reais" required>
+          <button type="submit">Conferir</button>
+          <button id="conciliar-desfazer" type="button" class="mini">Desfazer a última conciliação</button>
+        </form>
+        <div id="conciliar-previa" hidden>
+          <ul id="conciliar-previa-lista" class="lista"></ul>
+          <div class="form-linha">
+            <button id="conciliar-aceitar" type="button"></button>
+            <button id="conciliar-cancelar" type="button" class="mini">Cancelar</button>
+          </div>
+        </div>
+        <ul id="conciliar-historico" class="lista"></ul>
+
+        <h2 class="subtitulo">Lançamento manual</h2>
+        <p class="dica">Dinheiro vivo ou algo que não está no extrato. Só vale depois do último dia conciliado.</p>
+        <form id="manual-form" class="form-linha" autocomplete="off">
+          <select id="manual-tipo" aria-label="Tipo"><option value="entrada">Entrada</option><option value="retirada">Retirada</option></select>
+          <input id="manual-data" type="date" aria-label="Dia" required>
+          <input id="manual-valor" type="text" inputmode="decimal" placeholder="valor" aria-label="Valor em reais" required>
+          <input id="manual-motivo" type="text" maxlength="60" placeholder="motivo" aria-label="Motivo" required>
+          <button type="submit">Lançar</button>
+        </form>
+
+        <h2 class="subtitulo">Extrato com saldo</h2>
+        <form id="extrato-form" class="form-linha">
+          <input id="extrato-inicio" type="date" aria-label="De" required>
+          <input id="extrato-fim" type="date" aria-label="Até" required>
+          <button type="submit">Ver</button>
+        </form>
+        <p id="extrato-fluxo" class="dica"></p>
+        <ul id="extrato-lista" class="lista"></ul>
+      </div>
+
+      <h2 class="subtitulo">Próximo salário</h2>
+      <p class="dica">Com a data do próximo salário, o app calcula quanto dá para gastar por dia até lá, a partir do saldo.</p>
+      <form id="salario-form" class="form-linha" autocomplete="off">
+        <input id="salario-data" type="date" aria-label="Data do próximo salário">
+        <input id="salario-valor" type="text" inputmode="decimal" placeholder="valor esperado (opcional)" aria-label="Valor esperado do salário">
+        <button type="submit">Salvar</button>
+        <button id="salario-limpar" type="button" class="mini">Apagar</button>
+      </form>
+      <p id="salario-erro" class="erro" role="alert" hidden></p>
+      <ul id="salario-lista" class="lista"></ul>
+    </div>
   </section>
   <section id="tarefas" class="modulo" data-secao="tarefas" hidden aria-label="Tarefas e lembretes">
     <form id="tarefa-form" class="form-linha" autocomplete="off">

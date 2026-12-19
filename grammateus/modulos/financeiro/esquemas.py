@@ -33,6 +33,8 @@ class ExtratoLido(BaseModel):
 
     conta_bruta: str = Field(repr=False)  # só em memória, nunca é gravada
     transacoes: list[TransacaoLida]
+    saldo_final_centavos: int | None = None  # LEDGERBAL do OFX (só o número)
+    saldo_final_em: date | None = None
 
 
 # ---------- consultas de gastos ----------

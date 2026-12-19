@@ -133,3 +133,55 @@ class Boleto(Base):
     valor_centavos: Mapped[int] = mapped_column(Integer)
     vencimento: Mapped[date] = mapped_column(Date, index=True)
     pago_em: Mapped[date | None] = mapped_column(Date, default=None)
+
+
+class SaldoAbertura(Base):
+    """O saldo de uma conta no FIM do dia `data`. Só o que vem depois dessa data entra na conta do saldo."""
+
+    __tablename__ = "saldos_abertura"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    conta_id: Mapped[int] = mapped_column(ForeignKey("contas.id"), unique=True)
+    data: Mapped[date] = mapped_column(Date)
+    saldo_centavos: Mapped[int] = mapped_column(Integer)
+
+
+class Conciliacao(Base):
+    """Uma conferência com o banco: o saldo que o banco mostrou x o que o app tinha calculado."""
+
+    __tablename__ = "conciliacoes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    conta_id: Mapped[int] = mapped_column(ForeignKey("contas.id"), index=True)
+    data: Mapped[date] = mapped_column(Date)  # o dia a que o saldo do banco se refere (fim do dia)
+    saldo_banco_centavos: Mapped[int] = mapped_column(Integer)
+    saldo_calculado_centavos: Mapped[int] = mapped_column(Integer)
+    diferenca_centavos: Mapped[int] = mapped_column(Integer)  # banco - calculado (o ajuste que fechou a conta)
+    criada_em: Mapped[date] = mapped_column(Date)
+    desfeita_em: Mapped[date | None] = mapped_column(Date, default=None)
+
+
+class LancamentoManual(Base):
+    """Entrada ou retirada lançada à mão (ou o ajuste de uma conciliação). Mexe no saldo, NÃO nas estatísticas de gasto."""
+
+    __tablename__ = "lancamentos_manuais"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    conta_id: Mapped[int] = mapped_column(ForeignKey("contas.id"), index=True)
+    data: Mapped[date] = mapped_column(Date, index=True)
+    valor_centavos: Mapped[int] = mapped_column(Integer)  # negativo = retirada
+    motivo: Mapped[str] = mapped_column(String(80))  # já anonimizado
+    origem: Mapped[str] = mapped_column(String(10), default="manual")  # manual ou ajuste
+    conciliacao_id: Mapped[int | None] = mapped_column(ForeignKey("conciliacoes.id"), default=None)
+
+
+class SaldoDoBanco(Base):
+    """O saldo final que o próprio arquivo OFX informou (só um número e a data), para sugerir a conciliação."""
+
+    __tablename__ = "saldos_do_banco"
+    __table_args__ = (UniqueConstraint("conta_id", "data", name="uq_saldo_do_banco"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    conta_id: Mapped[int] = mapped_column(ForeignKey("contas.id"))
+    data: Mapped[date] = mapped_column(Date)
+    saldo_centavos: Mapped[int] = mapped_column(Integer)

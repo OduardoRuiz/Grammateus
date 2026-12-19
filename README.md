@@ -300,3 +300,8 @@ assinaturas são detectadas sozinhas a partir dos extratos e faturas. A projeç�
 ## Face ID (passkey)
 Para entrar sem digitar senha: ponha `PASSKEY_ORIGEM=https://seu-nome.ts.net` no `.env`, abra o painel por esse endereço
 HTTPS, entre com senha e código, e cadastre o aparelho na aba Ajustes. A senha com código continua valendo como alternativa.
+
+## Contas, conciliação e salário (aba Contas)
+Informe o saldo de abertura de uma conta corrente; o saldo é calculado dali em diante (extrato importado + lançamentos manuais).
+Para conferir com o banco, use "Conciliar": o app mostra a diferença e, ao aceitar, cria um ajuste (só a última conciliação pode
+ser desfeita). Com a data do próximo salário, o app diz quanto dá para gastar por dia até lá. O saldo não vai para o Telegram.

@@ -18,7 +18,7 @@ from grammateus.modulos.contratos.esquemas import Ficha
 from grammateus.modulos.contratos.modelos import Contrato
 from grammateus.modulos.contratos.servicos.calculos import somar_meses
 from grammateus.modulos.financeiro.modelos import ArquivoImportado
-from grammateus.modulos.financeiro.servicos import boletos, comparativos, metas, orcamento
+from grammateus.modulos.financeiro.servicos import boletos, comparativos, metas, orcamento, saldos
 from grammateus.modulos.financeiro.servicos.consultas import periodo_do_mes, resumo_do_periodo
 from grammateus.modulos.financeiro.servicos.formato import formatar_reais
 from grammateus.nucleo.config import ConfigAvisos
@@ -166,6 +166,21 @@ def aviso_do_extrato(sessao: Session, cfg: ConfigAvisos, hoje: date) -> list[Avi
     return [Aviso(chave, (chave,), texto)]
 
 
+def avisos_da_conciliacao(sessao: Session, cfg: ConfigAvisos, hoje: date) -> list[Aviso]:
+    """Conta com saldo de abertura que não é conferida com o banco há mais de N dias. Sem valores na mensagem."""
+    if not cfg.conciliacao:
+        return []
+    avisos: list[Aviso] = []
+    for s in saldos.situacoes(sessao, hoje):
+        marco = s.ultima_data or s.abertura_data
+        if marco is None or s.dias_sem_conciliar is None or s.dias_sem_conciliar <= cfg.dias_conciliacao:
+            continue
+        chave = f"conciliacao:{s.conta}:{marco.isoformat()}"
+        texto = f"Faz {s.dias_sem_conciliar} dias que você não confere a conta {s.conta} com o banco (aba Contas, Conciliar)."
+        avisos.append(Aviso(chave, (chave,), texto))
+    return avisos
+
+
 def ultima_importacao(sessao: Session) -> date | None:
     """O dia da última importação de extrato ou fatura (None se nunca importou)."""
     return sessao.scalar(select(func.max(ArquivoImportado.importado_em)))
@@ -227,6 +242,7 @@ def enviar_avisos(
         *avisos_dos_boletos(sessao, cfg, hoje),
         *aviso_semanal(sessao, cfg, limite_centavos, agora),
         *aviso_do_extrato(sessao, cfg, hoje),
+        *avisos_da_conciliacao(sessao, cfg, hoje),
         *avisos_dos_contratos(sessao, cfg, hoje),
     ]
     enviados = 0

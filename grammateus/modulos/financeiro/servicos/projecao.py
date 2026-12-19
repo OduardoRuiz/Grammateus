@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from grammateus.modulos.financeiro.modelos import (
     TIPO_CARTAO,
+    TIPO_CONTA,
     TIPO_MENSAL,
     TIPO_PONTUAL,
     Conta,
@@ -128,6 +129,30 @@ def fatura_aberta(sessao: Session, hoje: date, dia_fechamento: int) -> FaturaAbe
         fecha_em = _fechamento_em(hoje.year, hoje.month, 1, dia_fechamento)
     total, _ = _compras_do_cartao(sessao, ultimo + timedelta(days=1), hoje)
     return FaturaAberta(ultimo, fecha_em, total)
+
+
+def fatura_fechada_a_pagar(sessao: Session, hoje: date, dia_fechamento: int) -> int:
+    """A fatura que já fechou e ainda não foi paga (centavos; 0 se não há ou se a 'FATURA PAGA' já apareceu).
+
+    A fatura fechada vence uns dias depois do fechamento; se existe uma 'FATURA PAGA' na conta depois do último
+    fechamento, consideramos que ela foi paga.
+    """
+    aberta = fatura_aberta(sessao, hoje, dia_fechamento)
+    anterior = _fechamento_em(aberta.ultimo_fechamento.year, aberta.ultimo_fechamento.month, -1, dia_fechamento)
+    total, _ = _compras_do_cartao(sessao, anterior + timedelta(days=1), aberta.ultimo_fechamento)
+    if total <= 0:
+        return 0
+    paga = sessao.scalar(
+        select(func.count())
+        .select_from(Transacao)
+        .join(Conta, Conta.id == Transacao.conta_id)
+        .where(
+            Conta.tipo == TIPO_CONTA,
+            Transacao.operacao == OPERACAO_FATURA,
+            Transacao.data > aberta.ultimo_fechamento,
+        )
+    )
+    return 0 if paga else total
 
 
 def media_das_faturas(sessao: Session, aberta: FaturaAberta, dia_fechamento: int) -> int | None:

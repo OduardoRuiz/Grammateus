@@ -276,3 +276,9 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .selo { padding: 2px 10px; border-radius: 999px; font-size: .8rem; border: 1px solid var(--borda); }
 .selo-ok { color: #7be0a8; border-color: #7be0a8; }
 .selo-pendente { color: var(--dourado); border-color: var(--dourado); }
+
+/* aba Contas */
+.grande { font-size: 1.6rem; font-weight: 700; margin: 8px 0 2px; font-variant-numeric: tabular-nums; }
+.lista li.alerta { color: var(--ruim); }
+#contas select, #manual-tipo { min-height: 36px; padding: 0 10px; border-radius: 10px; background: rgba(255,255,255,.06); color: inherit; border: 1px solid var(--linha, rgba(255,255,255,.12)); }
+#contas .form-linha input[type="date"], #contas .form-linha input[type="text"] { flex: 1 1 9rem; }

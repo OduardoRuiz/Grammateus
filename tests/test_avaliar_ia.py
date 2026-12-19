@@ -30,6 +30,8 @@ CERTO = {
     "boletos": ("boletos_a_vencer", {}),
     "assinaturas": ("assinaturas", {}),
     "parcelas": ("parcelas_do_cartao", {}),
+    "saldo": ("saldo_da_conta", {}),
+    "ate_salario": ("quanto_ate_o_salario", {}),
 }
 
 

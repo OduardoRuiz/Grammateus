@@ -20,6 +20,8 @@ from grammateus.modulos.financeiro.servicos import (
     parcelas,
     projecao,
     recorrentes,
+    saldos,
+    salario,
 )
 from grammateus.modulos.financeiro.servicos.formato import formatar_reais
 from grammateus.nucleo.contexto import Contexto
@@ -272,6 +274,49 @@ def _projecao_de_gastos(contexto: Contexto, args: ArgsSemParametros) -> dict[str
     }
 
 
+def _saldo_da_conta(contexto: Contexto, args: ArgsSemParametros) -> dict[str, Any]:
+    """Saldo atual de cada conta corrente (a partir do saldo de abertura) e o estado da última conciliação."""
+    contas = saldos.situacoes(contexto.sessao, contexto.hoje)
+    return {
+        "hoje": contexto.hoje.isoformat(),
+        "contas": [
+            {
+                "conta": c.conta,
+                "saldo": _dinheiro(c.saldo_centavos) if c.saldo_centavos is not None else None,
+                "saldo_de_abertura_definido": c.abertura_data is not None,
+                "ultima_conciliacao": c.ultima_data.isoformat() if c.ultima_data else None,
+                "dias_sem_conciliar": c.dias_sem_conciliar,
+                "diferenca_da_ultima_conciliacao": _dinheiro(c.ultima_diferenca_centavos)
+                if c.ultima_diferenca_centavos is not None
+                else None,
+            }
+            for c in contas
+        ],
+        "aviso": (
+            "O saldo é calculado: saldo de abertura + extrato importado + lançamentos manuais. Pode estar desatualizado "
+            "se faltar importar o extrato; conferir com o banco é a conciliação, feita pelo dono na aba Contas."
+        ),
+    }
+
+
+def _quanto_ate_o_salario(contexto: Contexto, args: ArgsSemParametros) -> dict[str, Any]:
+    """Quanto dá para gastar por dia até o próximo salário, a partir do saldo real."""
+    r = salario.quanto_ate_o_salario(contexto.sessao, contexto.hoje, contexto.config.dia_fechamento_cartao)
+    return {
+        "hoje": r.hoje.isoformat(),
+        "proximo_salario_em": r.salario_em.isoformat(),
+        "dias_ate_o_salario": r.dias,
+        "saldo_hoje": _dinheiro(r.saldo_centavos),
+        "compromissos_antes_do_salario": [
+            {"tipo": c.tipo, "nome": c.nome, "valor": _dinheiro(c.valor_centavos)} for c in r.compromissos
+        ],
+        "compromissos_total": _dinheiro(r.compromissos_centavos),
+        "disponivel": _dinheiro(r.disponivel_centavos),
+        "por_dia": _dinheiro(r.por_dia_centavos),
+        "aviso": AVISO_MENTOR,
+    }
+
+
 def _boletos_a_vencer(contexto: Contexto, args: ArgsSemParametros) -> dict[str, Any]:
     """Quantos boletos estão atrasados e quantos vencem em 7 dias, com os totais (sem descrições)."""
     r = boletos.resumo(contexto.sessao, contexto.hoje)
@@ -406,6 +451,24 @@ FERRAMENTAS = (
         ),
         argumentos=Periodo,
         funcao=_padrao_de_gastos,
+    ),
+    Ferramenta(
+        nome="saldo_da_conta",
+        descricao=(
+            "Saldo atual das contas correntes (calculado a partir do saldo de abertura que o dono informou), quando foi "
+            "a última conciliação com o banco e há quantos dias."
+        ),
+        argumentos=ArgsSemParametros,
+        funcao=_saldo_da_conta,
+    ),
+    Ferramenta(
+        nome="quanto_ate_o_salario",
+        descricao=(
+            "Quanto dá para gastar por dia até o próximo salário: saldo de hoje menos boletos, fixos e faturas do cartão "
+            "que saem antes. Use para 'meu dinheiro dura até o salário?'. Precisa da data do salário cadastrada."
+        ),
+        argumentos=ArgsSemParametros,
+        funcao=_quanto_ate_o_salario,
     ),
     Ferramenta(
         nome="boletos_a_vencer",

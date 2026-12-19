@@ -222,7 +222,7 @@ conferir se existe wheel para armv7 antes de propor. Python 3.12 na caixa, via
 9. Telegram como atalho com respostas agregadas (opcional, por último).
 
 ## Onde paramos (18/12/2026, fim do dia) e próximos passos
-Desde 17/12 ficaram prontos e testados com dados FALSOS (suíte: 1766 testes; mutação em cada módulo novo, só
+Desde 17/12 ficaram prontos e testados com dados FALSOS (suíte: 1877 testes; mutação em cada módulo novo, só
 sobreviventes equivalentes): migração de esquema do banco (16), login com senha + 2FA (10, 1ª fase), painel com abas
 (Finanças, Chat, Tarefas e lembretes, Contratos, Ajustes), tarefas com cobrança pelo Telegram (9b), upload de
 extrato/fatura/contrato com prévia (11), limite do mês editável e aba Contratos com aprovação da ficha (9c, 9e),
@@ -458,6 +458,23 @@ Próximos passos, todos do dono ou que exigem o dono:
      dono ainda aberta; nada implementado nem feito na caixa.
    - Teste com a Mistral real (`scripts.avaliar_ia`) ampliado para 17 perguntas (projeção, dia da semana, boletos, assinaturas,
      parcelas): 17/17 na rodada de 18/12/2026 (~31 chamadas, estimativa US$ 0,08, só dados falsos).
+21. FEITO em 19/12/2026 (aba Contas; `financeiro/servicos/saldos.py`, `salario.py`, `painel/contas.py`, `estaticos/contas.js`; tabelas
+   novas `saldos_abertura`, `conciliacoes`, `lancamentos_manuais`, `saldos_do_banco`, criadas sozinhas): SALDO e CONCILIAÇÃO FINANCEIRA, como num
+   sistema financeiro. O dono informa o saldo de ABERTURA de uma conta corrente (saldo no fim de um dia); o saldo de qualquer data depois é
+   abertura + extrato + lançamentos manuais. CONCILIAR = informar o saldo que o banco mostra num dia: o app mostra a prévia (calculado x banco x
+   diferença), e ao aceitar cria um lançamento de AJUSTE (o passado nunca é reescrito) e guarda a conciliação no histórico. Só a conciliação
+   MAIS RECENTE pode ser desfeita (o ajuste sai e ela fica marcada como desfeita). Dias já conciliados ficam fechados (não aceitam lançamento
+   manual nem apagar). Lançamento manual (entrada ou retirada, texto anonimizado) mexe no saldo mas NÃO entra nas estatísticas de gasto.
+   Só contas correntes têm saldo; o cartão não: a "FATURA PAGA" do extrato já sai da conta (é a saída de caixa; as compras do cartão não contam
+   no saldo). Extrato com saldo corrido e fluxo de caixa (ajustes à parte). Alertas na aba: diferença do passado conciliado (divergência),
+   ajustes repetidos (2 nas últimas 3), conta sem conciliar há mais de 14 dias (também aviso no Telegram, sem valores: `AVISO_CONCILIACAO`,
+   `AVISO_CONCILIACAO_DIAS`) e sugestão do saldo final que o próprio OFX traz (`LEDGERBAL`, só guardamos data e número).
+   PRÓXIMO SALÁRIO (data e valor esperado opcional, em `ajustes`): `quanto_ate_o_salario` = saldo de hoje - boletos que vencem antes do salário
+   - fixos pendentes até lá (fatura do cartão fora) - fatura do cartão já fechada e ainda não paga - compras da fatura aberta, dividido pelos dias
+   até o salário. Ferramentas da IA `saldo_da_conta` e `quanto_ate_o_salario`: SÓ painel/chat; por decisão do dono o SALDO NUNCA VAI PARA O TELEGRAM.
+   Só o painel grava conciliação e lançamento manual (login, `confirmado: true`, Pydantic `extra="forbid"`). Fora desta etapa: transferência
+   entre contas próprias marcada, saldo do cartão e fluxo de caixa por categoria. Achado no teste no navegador: `mentor.js` (`dinheiro`, `vazio`)
+   colidia com outros scripts e não rodava desde o commit do mentor; corrigido, e `tests/test_painel_js.py` agora barra nome global repetido.
 
 ## Ainda em aberto (me pergunte quando chegar a hora)
 - Quais bancos exportam OFX/CSV e com que colunas.

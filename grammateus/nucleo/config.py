@@ -33,6 +33,8 @@ class ConfigAvisos:
     silencio_fim: int
     acima_do_normal: bool = True
     boletos: bool = True
+    conciliacao: bool = True
+    dias_conciliacao: int = 14
 
 
 class Configuracao(BaseSettings):
@@ -80,6 +82,8 @@ class Configuracao(BaseSettings):
     aviso_contratos_dias: str = "60,30"
     aviso_acima_do_normal: bool = True
     aviso_boletos: bool = True
+    aviso_conciliacao: bool = True
+    aviso_conciliacao_dias: int = Field(default=14, ge=1, le=365)
     aviso_extrato_dias: int = Field(default=7, ge=1, le=365)
     aviso_silencio_inicio: int = Field(default=22, ge=0, le=23)
     aviso_silencio_fim: int = Field(default=7, ge=0, le=23)
@@ -124,6 +128,8 @@ class Configuracao(BaseSettings):
             silencio_fim=self.aviso_silencio_fim,
             acima_do_normal=self.aviso_acima_do_normal,
             boletos=self.aviso_boletos,
+            conciliacao=self.aviso_conciliacao,
+            dias_conciliacao=self.aviso_conciliacao_dias,
         )
 
     @property
