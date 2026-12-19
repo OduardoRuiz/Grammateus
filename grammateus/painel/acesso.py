@@ -8,7 +8,7 @@ ou token em log.
 
 from collections.abc import Callable
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import sessionmaker
 
-from grammateus.modulos.acesso.servicos import login
+from grammateus.modulos.acesso.servicos import login, passkey
 from grammateus.nucleo.erros import ErroDeNegocio
 
 COOKIE = "grammateus_sessao"
@@ -26,6 +26,8 @@ PUBLICOS = frozenset(
         "/entrar",
         "/api/acesso/estado",
         "/api/acesso/entrar",
+        "/api/acesso/passkey/desafio-login",
+        "/api/acesso/passkey/entrar",
         "/estaticos/entrar.js",
         "/estaticos/painel.css",
         "/estaticos/logo.svg",
@@ -43,6 +45,33 @@ class EntradaLogin(BaseModel):
 
     senha: str = Field(min_length=1, max_length=login.senha_e_totp.MAX_SENHA)
     codigo: str = Field(pattern=r"^\d{6}$")
+
+
+class _Texto64(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class EntradaPasskeyLogin(_Texto64):
+    """O que o navegador devolve ao entrar com Face ID (tudo em base64url)."""
+
+    id: str = Field(min_length=1, max_length=400)
+    dados_do_autenticador: str = Field(min_length=1, max_length=passkey.MAX_TAMANHO)
+    dados_do_cliente: str = Field(min_length=1, max_length=passkey.MAX_TAMANHO)
+    assinatura: str = Field(min_length=1, max_length=passkey.MAX_TAMANHO)
+
+
+class EntradaPasskeyRegistro(_Texto64):
+    """O que o navegador devolve ao cadastrar a passkey."""
+
+    apelido: str = Field(min_length=1, max_length=80)
+    dados_do_cliente: str = Field(min_length=1, max_length=passkey.MAX_TAMANHO)
+    atestacao: str = Field(min_length=1, max_length=passkey.MAX_TAMANHO)
+    confirmado: Literal[True]
+
+
+class ReferenciaDePasskey(_Texto64):
+    id: int = Field(ge=1)
+    confirmado: Literal[True]
 
 
 class EntradaVazia(BaseModel):
@@ -75,8 +104,17 @@ def instalar_acesso(
     agora: Callable[[], datetime],
     epoch: Callable[[], float],
     exigir: bool,
+    passkey_origem: str = "",
 ) -> None:
     """Registra as rotas de login e o guarda. Deve ser chamado ANTES dos outros middlewares."""
+    desafios = passkey.Desafios()
+    partes = urlsplit(passkey_origem) if passkey_origem else None
+    site = passkey.Site(passkey_origem, partes.hostname or "") if partes else None
+
+    def site_ou_erro() -> passkey.Site:
+        if site is None:
+            raise passkey.PasskeyIndisponivel("A passkey está desligada (falta PASSKEY_ORIGEM no .env).")
+        return site
 
     def autenticado(requisicao: Request) -> bool:
         with fabrica() as sessao:
@@ -104,6 +142,7 @@ def instalar_acesso(
         with fabrica() as sessao:
             return {
                 "exigido": exigir,
+                "passkey": site is not None and bool(login.listar_passkeys(sessao)),
                 "configurado": login.configurado(sessao),
                 "autenticado": (not exigir) or login.validar_sessao(sessao, requisicao.cookies.get(COOKIE), agora()),
             }
@@ -146,3 +185,76 @@ def instalar_acesso(
         resposta = JSONResponse({"encerradas": quantas})
         resposta.delete_cookie(COOKIE, path="/")
         return resposta
+
+    # ---- passkey (Face ID) ----
+
+    def cookie_de_sessao(resposta: JSONResponse, token: str, requisicao: Request) -> JSONResponse:
+        resposta.set_cookie(
+            COOKIE, token, max_age=SEGUNDOS_DA_SESSAO, httponly=True, samesite="strict", secure=segura(requisicao), path="/"
+        )
+        return resposta
+
+    @app.post("/api/acesso/passkey/desafio-login")
+    def desafio_de_login(_: EntradaVazia) -> dict[str, Any]:
+        """Um desafio de uso único para o navegador pedir o Face ID (sem lista de credenciais: o iPhone escolhe)."""
+        alvo = site_ou_erro()
+        return {"desafio": desafios.emitir("login", agora()), "rp_id": alvo.rp_id}
+
+    @app.post("/api/acesso/passkey/entrar")
+    def entrar_com_passkey(entrada: EntradaPasskeyLogin, requisicao: Request) -> JSONResponse:
+        alvo = site_ou_erro()
+        try:
+            cliente, auth, assinatura = (
+                passkey.desb64u(entrada.dados_do_cliente),
+                passkey.desb64u(entrada.dados_do_autenticador),
+                passkey.desb64u(entrada.assinatura),
+            )
+        except passkey.PasskeyInvalida:
+            raise login.CredenciaisInvalidas("Credenciais inválidas.") from None
+        with fabrica() as sessao:
+            token = login.entrar_com_passkey(sessao, desafios, alvo, entrada.id, cliente, auth, assinatura, agora())
+        return cookie_de_sessao(JSONResponse({"ok": True}), token, requisicao)
+
+    @app.post("/api/acesso/passkey/desafio-registro")
+    def desafio_de_registro(_: EntradaVazia) -> dict[str, Any]:
+        """Desafio para cadastrar um aparelho (só logado). Lista os já cadastrados para o iPhone não repetir."""
+        alvo = site_ou_erro()
+        with fabrica() as sessao:
+            existentes = [p.credencial_id for p in login.listar_passkeys(sessao)]
+        return {
+            "desafio": desafios.emitir("registro", agora()),
+            "rp_id": alvo.rp_id,
+            "usuario_id": passkey.b64u(b"dono"),
+            "ja_cadastradas": existentes,
+        }
+
+    @app.post("/api/acesso/passkey/registrar")
+    def registrar_passkey(entrada: EntradaPasskeyRegistro) -> dict[str, bool]:
+        alvo = site_ou_erro()
+        cliente, atestacao = passkey.desb64u(entrada.dados_do_cliente), passkey.desb64u(entrada.atestacao)
+        with fabrica() as sessao:
+            try:
+                login.registrar_passkey(sessao, desafios, alvo, entrada.apelido, cliente, atestacao, agora())
+                sessao.commit()
+            except ErroDeNegocio:
+                sessao.rollback()
+                raise
+        return {"ok": True}
+
+    @app.get("/api/acesso/passkeys")
+    def listar_passkeys() -> dict[str, Any]:
+        with fabrica() as sessao:
+            return {
+                "ligada": site is not None,
+                "passkeys": [
+                    {"id": p.id, "apelido": p.apelido, "criada_em": p.criada_em.isoformat(timespec="minutes")}
+                    for p in login.listar_passkeys(sessao)
+                ],
+            }
+
+    @app.post("/api/acesso/passkey/apagar")
+    def apagar_passkey(entrada: ReferenciaDePasskey) -> dict[str, bool]:
+        with fabrica() as sessao:
+            login.apagar_passkey(sessao, entrada.id)
+            sessao.commit()
+        return {"ok": True}

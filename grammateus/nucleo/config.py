@@ -5,6 +5,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, SecretStr, ValidationError, field_validator
@@ -62,6 +63,9 @@ class Configuracao(BaseSettings):
     limite_mensal: Decimal | None = None
     # Dia do mês em que a fatura do cartão fecha (a projeção de gastos usa isto).
     dia_fechamento_cartao: int = Field(default=3, ge=1, le=28)
+    # Endereço HTTPS do painel para a passkey/Face ID (ex.: https://pc.tailXXXX.ts.net). Vazio = passkey desligada.
+    # A passkey fica presa a este endereço: ao mudar de máquina, cadastre de novo.
+    passkey_origem: str = ""
     # Nomes pelos quais o painel aceita ser chamado, além de localhost (ex.: o nome do
     # Tailscale), separados por vírgula. Protege contra páginas de terceiros no navegador.
     painel_hosts: str = ""
@@ -141,6 +145,20 @@ class Configuracao(BaseSettings):
         """Uma linha 'CHAVE=' vazia no .env quer dizer 'não definido'."""
         if isinstance(valor, str) and not valor.strip():
             return None
+        return valor
+
+    @field_validator("passkey_origem")
+    @classmethod
+    def _origem_da_passkey(cls, valor: str) -> str:
+        """Só https://host (sem caminho) ou http://localhost; vazio desliga a passkey."""
+        valor = valor.strip().rstrip("/")
+        if not valor:
+            return ""
+        partes = urlsplit(valor)
+        https = partes.scheme == "https" and bool(partes.hostname)
+        local = partes.scheme == "http" and partes.hostname in ("localhost", "127.0.0.1")
+        if not (https or local) or partes.path or partes.query or partes.fragment or partes.username:
+            raise ConfiguracaoInvalida("PASSKEY_ORIGEM deve ser https://nome-do-painel (sem caminho).")
         return valor
 
     @field_validator("limite_mensal", mode="before")

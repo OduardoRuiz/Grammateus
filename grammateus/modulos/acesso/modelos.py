@@ -35,3 +35,16 @@ class AcessoSessao(Base):
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     criada_em: Mapped[datetime] = mapped_column(DateTime)
     expira_em: Mapped[datetime] = mapped_column(DateTime, index=True)
+
+
+class AcessoPasskey(Base):
+    """Uma passkey (Face ID, Touch ID, chave de segurança) cadastrada. Só a chave PÚBLICA fica aqui."""
+
+    __tablename__ = "acesso_passkeys"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    credencial_id: Mapped[str] = mapped_column(String(400), unique=True)  # base64url
+    chave_publica: Mapped[str] = mapped_column(String(300))  # base64url do DER (SubjectPublicKeyInfo)
+    contador: Mapped[int] = mapped_column(Integer, default=0)
+    apelido: Mapped[str] = mapped_column(String(40))
+    criada_em: Mapped[datetime] = mapped_column(DateTime)

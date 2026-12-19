@@ -180,7 +180,10 @@ def criar_app(
     app = FastAPI(title="Grammateus", docs_url=None, redoc_url=None, openapi_url=None)
     registro = _registro_so_leitura()
     permitidos = [*HOSTS_LOCAIS, *config.hosts_do_painel, *(hosts_extras or [])]
-    instalar_acesso(app, fabrica, permitidos, PASTA_ESTATICOS, agora or config.agora_local, epoch, exigir_acesso)
+    instalar_acesso(
+        app, fabrica, permitidos, PASTA_ESTATICOS, agora or config.agora_local, epoch, exigir_acesso,
+        passkey_origem=config.passkey_origem,
+    )  # fmt: skip
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=permitidos)
 
     @app.middleware("http")

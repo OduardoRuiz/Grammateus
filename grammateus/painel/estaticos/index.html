@@ -19,6 +19,7 @@
   <script src="/estaticos/metas.js" defer></script>
   <script src="/estaticos/projecao.js" defer></script>
   <script src="/estaticos/mentor.js" defer></script>
+  <script src="/estaticos/passkey.js" defer></script>
   <script src="/estaticos/abas.js" defer></script>
 </head>
 <body>
@@ -138,6 +139,19 @@
     <p id="contratos-vazio" class="dica" hidden>Nenhum contrato importado ainda.</p>
   </section>
   <section id="ajustes" class="modulo" data-secao="ajustes" hidden aria-label="Ajustes">
+    <div id="passkey-cartao" hidden>
+      <h2 class="subtitulo">Face ID (passkey)</h2>
+      <p class="dica">Entre sem digitar senha e código: o aparelho pede o Face ID. Cadastre aqui o aparelho que você está
+        usando agora (abra o painel pelo endereço HTTPS do Tailscale). Cada aparelho precisa ser cadastrado.</p>
+      <p id="passkey-aviso" class="aviso" hidden>Desligado: defina <code>PASSKEY_ORIGEM</code> no <code>.env</code> com o
+        endereço HTTPS do painel e reinicie.</p>
+      <form id="passkey-form" class="form-linha" autocomplete="off" hidden>
+        <input id="passkey-apelido" type="text" maxlength="40" placeholder="nome do aparelho (ex.: iPhone)" aria-label="Nome do aparelho" required>
+        <button type="submit">Cadastrar este aparelho</button>
+      </form>
+      <p id="passkey-erro" class="erro" role="alert" hidden></p>
+      <ul id="passkey-lista" class="lista"></ul>
+    </div>
     <h2 class="subtitulo">Limite do mês</h2>
     <p class="dica">Quanto você quer gastar por mês. O mentor usa este valor ("quanto ainda posso gastar"). Vale mais que o
       <code>LIMITE_MENSAL</code> do <code>.env</code>; apagar volta a valer o do <code>.env</code>.</p>

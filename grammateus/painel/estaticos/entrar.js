@@ -11,12 +11,56 @@ function mostrar(id, texto) {
   e.hidden = !texto;
 }
 
+const emTexto = (b) =>
+  btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const emBytes = (t) => {
+  const base = t.replace(/-/g, "+").replace(/_/g, "/");
+  return Uint8Array.from(atob(base + "=".repeat((4 - (base.length % 4)) % 4)), (c) => c.charCodeAt(0));
+};
+
+async function entrarComFaceId() {
+  mostrar("entrada-erro", "");
+  try {
+    const d = await (
+      await fetch("/api/acesso/passkey/desafio-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      })
+    ).json();
+    const c = await navigator.credentials.get({
+      publicKey: { challenge: emBytes(d.desafio), rpId: d.rp_id, userVerification: "required", timeout: 120000 },
+    });
+    const r = await fetch("/api/acesso/passkey/entrar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: c.id,
+        dados_do_autenticador: emTexto(c.response.authenticatorData),
+        dados_do_cliente: emTexto(c.response.clientDataJSON),
+        assinatura: emTexto(c.response.signature),
+      }),
+    });
+    if (r.ok) {
+      window.location.replace("/");
+      return;
+    }
+    const dados = await r.json().catch(() => ({}));
+    mostrar("entrada-erro", dados.erro || "Não consegui entrar com o Face ID.");
+  } catch (e) {
+    mostrar("entrada-erro", e.name === "NotAllowedError" ? "O Face ID foi cancelado." : "Não consegui entrar com o Face ID.");
+  }
+}
+
 async function iniciar() {
   try {
     const estado = await (await fetch("/api/acesso/estado")).json();
     if (estado.autenticado && estado.exigido) {
       window.location.replace("/");
       return;
+    }
+    if (estado.passkey && window.PublicKeyCredential && window.isSecureContext) {
+      porId("entrada-passkey").hidden = false;
     }
     if (!estado.configurado) {
       mostrar(
@@ -55,4 +99,5 @@ async function enviar(evento) {
 }
 
 porId("entrada-form").addEventListener("submit", enviar);
+porId("entrada-passkey").addEventListener("click", entrarComFaceId);
 iniciar();

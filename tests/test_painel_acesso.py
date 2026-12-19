@@ -87,7 +87,7 @@ def test_sem_login_as_rotas_que_gravam_tambem_dao_401():
 def test_sem_acesso_configurado_o_painel_continua_fechado_e_diz_como_configurar():
     c, _, _ = _montar(configurar=False)
     assert c.get("/api/mes").status_code == 401
-    assert c.get("/api/acesso/estado").json() == {"exigido": True, "configurado": False, "autenticado": False}
+    assert c.get("/api/acesso/estado").json() == {"exigido": True, "passkey": False, "configurado": False, "autenticado": False}
     r = c.post("/api/acesso/entrar", json={"senha": SENHA, "codigo": "123456"})
     assert r.status_code == 503 and "configurado" in r.json()["erro"]
 
@@ -201,7 +201,7 @@ def test_sair_de_todas_derruba_os_outros_aparelhos():
 
 def test_estado_conta_a_historia_certa():
     c, relogio, _ = _montar()
-    assert c.get("/api/acesso/estado").json() == {"exigido": True, "configurado": True, "autenticado": False}
+    assert c.get("/api/acesso/estado").json() == {"exigido": True, "passkey": False, "configurado": True, "autenticado": False}
     _entrar(c, relogio)
     assert c.get("/api/acesso/estado").json()["autenticado"] is True
 
@@ -209,7 +209,7 @@ def test_estado_conta_a_historia_certa():
 def test_sem_exigir_acesso_o_painel_abre_como_antes_mas_o_estado_avisa():
     c, _, _ = _montar(configurar=False, exigir=False)
     assert c.get("/api/mes").status_code == 200
-    assert c.get("/api/acesso/estado").json() == {"exigido": False, "configurado": False, "autenticado": True}
+    assert c.get("/api/acesso/estado").json() == {"exigido": False, "passkey": False, "configurado": False, "autenticado": True}
 
 
 def test_nada_sensivel_aparece_nos_logs(caplog):
