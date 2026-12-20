@@ -7,4 +7,5 @@ pytest==9.2.0
 httpx==0.29.0
 cryptography==51.0.1  # backup criptografado (tem wheel armv7: manylinux_2_31_armv7l)
 pypdf==7.4.0  # PDF dos contratos (Python puro)
+segno==1.6.6  # QR code do 2FA no terminal (Python puro, sem dependências; wheel py3-none-any serve na caixa)
 tzdata==2026.6  # dados de fuso horário (o Windows não tem; só dados, sem código nativo)

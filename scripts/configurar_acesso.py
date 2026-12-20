@@ -16,7 +16,7 @@ import time
 from collections.abc import Callable
 
 from grammateus.modulos.acesso import modelos as _modelos  # noqa: F401 - cria as tabelas
-from grammateus.modulos.acesso.servicos import login, senha_e_totp
+from grammateus.modulos.acesso.servicos import login, qr_terminal, senha_e_totp
 from grammateus.nucleo.banco import criar_fabrica_sessao, criar_motor
 from grammateus.nucleo.config import Configuracao, ConfiguracaoInvalida, carregar_configuracao
 from grammateus.nucleo.erros import ErroDeNegocio
@@ -48,10 +48,14 @@ def main(
             print("Não criei nada: as duas senhas são diferentes.")
             return 1
         segredo = senha_e_totp.gerar_segredo_totp()
-        print("\nNo app autenticador, adicione uma conta com esta chave (tipo: baseado em tempo):")
+        uri = senha_e_totp.uri_otpauth(segredo)
+        print("\nNo app autenticador, escaneie o QR code abaixo (ele só aparece nesta tela):\n")
+        if not qr_terminal.imprimir_qr(uri):
+            print("(Não consegui desenhar o QR code; use a chave abaixo.)")
+        print("Se o app não ler o QR, adicione uma conta com esta chave (tipo: baseado em tempo):")
         print(f"    {segredo}")
         print("(ou cole este endereço, se o app aceitar:)")
-        print(f"    {senha_e_totp.uri_otpauth(segredo)}\n")
+        print(f"    {uri}\n")
         codigo = pedir_texto("Digite o código de 6 números que o app mostrar: ").strip()
         login.configurar(sessao, senha, segredo, codigo, config.agora_local(), epoch())
         sessao.commit()
