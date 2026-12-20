@@ -282,3 +282,6 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .lista li.alerta { color: var(--ruim); }
 #contas select, #manual-tipo { min-height: 36px; padding: 0 10px; border-radius: 10px; background: rgba(255,255,255,.06); color: inherit; border: 1px solid var(--linha, rgba(255,255,255,.12)); }
 #contas .form-linha input[type="date"], #contas .form-linha input[type="text"] { flex: 1 1 9rem; }
+
+/* O atributo hidden precisa vencer classes que definem display (ex.: .form-linha) */
+[hidden] { display: none !important; }
